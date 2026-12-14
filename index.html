@@ -58,7 +58,10 @@
   <section class="viewport">
     <div id="three"></div>
     <div class="vp-top"><span class="blk-label">実行ブロック</span><code id="curBlock">—</code></div>
-    <div class="vp-views" id="views"></div>
+    <div class="vp-right">
+      <div class="vp-views" id="views"></div>
+      <button id="btnPath" class="vp-toggle" title="工具経路（早送り＝橙の点線、切削送り＝水色）の表示を切り替え（キー P）">経路 表示</button>
+    </div>
     <div id="alarmBanner" class="alarm-banner" hidden></div>
     <div class="vp-legend">
       <span><i class="lg rapid"></i>早送り</span>
@@ -249,6 +252,7 @@
       <li><b>MDI</b>：モード［MDI］で入力欄に数ブロック書いて［サイクルスタート］（例: <code>G91 G28 Z0.</code>、<code>T3 M6</code>）。</li>
       <li><b>補正</b>：CNC 画面の［工具補正］で H（工具長）・D（工具径）、［ワーク座標］で G54〜G59 を入れます。<b>H が実際の工具長と違うと、そのまま本当に削り込み・衝突します。</b></li>
       <li>アラームは CNC 画面の［アラーム］に出ます。原因を直して［RESET］。</li>
+      <li>工具経路（早送り＝橙の点線、切削送り＝水色）は、3D 画面右の［経路］ボタンかキー <b>P</b> で表示・非表示を切り替えます。</li>
     </ol>
     <h3>プログラム</h3>
     <p>左上の一覧で O 番号ごとに何本でも持てます（［新規］［コピー］［削除］）。選んでいるものがメモリ運転の対象です。サンプル・ファイルを読み込むと一覧に追加されます。M98 P□□□□ で一覧の別のプログラムを呼べます。</p>

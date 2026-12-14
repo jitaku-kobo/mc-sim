@@ -978,7 +978,21 @@
   $('btnNewWork').onclick = () => newWork('ワークを新品に交換しました');
   // ---- 表示 ----
   const bindChk = (id, get, set) => { const el = $(id); el.checked = get(); el.onchange = () => { set(el.checked); saveCfg(); }; };
-  bindChk('vPath', () => cfg.view.path, (v) => { cfg.view.path = v; v3.setPathVisible(v); });
+  // 工具経路の表示：設定のチェックと 3D 画面のボタン（キー P）の両方で切り替える
+  const setPath = (v) => {
+    cfg.view.path = v; saveCfg(); v3.setPathVisible(v);
+    $('vPath').checked = v;
+    const b = $('btnPath'); b.classList.toggle('on', v); b.textContent = v ? '経路 表示' : '経路 なし';
+  };
+  $('vPath').onchange = () => setPath($('vPath').checked);
+  $('btnPath').onclick = () => setPath(!cfg.view.path);
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'p' && e.key !== 'P') return;
+    const t = e.target;
+    if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.tagName === 'SELECT')) return;   // 入力中は無視
+    setPath(!cfg.view.path);
+  });
+  setPath(cfg.view.path);
   bindChk('vCover', () => cfg.view.cover, (v) => { cfg.view.cover = v; v3.hideCam.on = v; });
   bindChk('vDepth', () => cfg.view.depth, (v) => { cfg.view.depth = v; stock.depthColor = v; stock.markAll(); });
   bindChk('vChips', () => cfg.view.chips, (v) => { cfg.view.chips = v; if (!v) v3.clearChips(); });

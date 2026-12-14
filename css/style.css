@@ -108,7 +108,10 @@ select, input[type=number] {
 }
 .blk-label { color: var(--muted); font-size: 11px; white-space: nowrap; }
 #curBlock { font-family: var(--mono); font-size: 14px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vp-views { position: absolute; right: 12px; top: 56px; display: flex; flex-direction: column; gap: 6px; }
+.vp-right { position: absolute; right: 12px; top: 56px; display: flex; flex-direction: column; gap: 6px; }
+.vp-views { display: flex; flex-direction: column; gap: 6px; }
+.vp-toggle { margin-top: 8px; background: rgba(22, 27, 34, .85); min-width: 64px; }
+.vp-toggle.on { background: #12405e; border-color: var(--accent); color: #fff; }
 .vp-views button { background: rgba(22, 27, 34, .85); min-width: 64px; }
 .vp-legend {
   position: absolute; left: 12px; bottom: 10px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
