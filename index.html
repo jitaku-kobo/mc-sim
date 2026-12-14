@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>マシニングセンタ シミュレータ v2</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body data-state="reset">
+<div id="loading">3D 表示の部品（three.js）を読み込んでいます…<br><small>初回はインターネット接続が必要です</small></div>
+
+<header class="topbar">
+  <div class="brand"><span class="logo">MC</span>マシニングセンタ シミュレータ<small>立形 V-560 ・ FANUC 系 NC ・ BT40 ・ ATC 14本</small></div>
+  <div class="tb-actions">
+    <select id="sampleSel" title="サンプルプログラム（編集モードで読み込み）"></select>
+    <button id="btnOpen">開く</button>
+    <button id="btnSave">保存</button>
+    <button id="btnNewWork" title="素材を新品に交換（停止中のみ）">ワーク交換</button>
+    <button id="btnCodes" title="使える G コード・M コードの一覧">G/M コード</button>
+    <button id="btnHelp">使い方</button>
+    <input type="file" id="fileInput" accept=".nc,.txt,.tap,.gcode,.ngc,.cnc,.eia,.min" hidden>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- 左: プログラム -->
+  <section class="panel left">
+    <div class="panel-title prog-head">
+      <select id="progSel" title="NC のメモリにあるプログラム（選んだものがメモリ運転の対象）"></select>
+      <button id="btnNewProg" class="mini" title="新しいプログラムを作る">新規</button>
+      <button id="btnCopyProg" class="mini" title="今のプログラムを別の O 番号でコピー">コピー</button>
+      <button id="btnDelProg" class="mini" title="今のプログラムを削除">削除</button>
+    </div>
+    <div id="progInfo" class="prog-info muted"></div>
+    <div id="editHint" class="edit-hint">編集するときはモードを［編集］にします</div>
+    <div class="editor">
+      <div class="gutter" id="gutter"></div>
+      <div class="code-wrap">
+        <div class="hl" id="hlLine"></div>
+        <textarea id="code" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off"></textarea>
+      </div>
+    </div>
+    <div id="mdiBox" class="mdi-box" hidden>
+      <div class="panel-title">MDI（入力したブロックをサイクルスタートで実行）</div>
+      <textarea id="mdi" spellcheck="false" wrap="off" placeholder="例: G91 G28 Z0.&#10;T1 M6&#10;S1000 M3"></textarea>
+    </div>
+    <div class="panel-title">メッセージ <button id="btnClearMsg" class="mini">クリア</button></div>
+    <ul id="msgList" class="msgs"></ul>
+  </section>
+
+  <!-- 中央: 3D表示 -->
+  <section class="viewport">
+    <div id="three"></div>
+    <div class="vp-top"><span class="blk-label">実行ブロック</span><code id="curBlock">—</code></div>
+    <div class="vp-views" id="views"></div>
+    <div id="alarmBanner" class="alarm-banner" hidden></div>
+    <div class="vp-legend">
+      <span><i class="lg rapid"></i>早送り</span>
+      <span><i class="lg feed"></i>切削送り</span>
+      <span class="muted">左ドラッグ: 回転 ／ 右ドラッグ: 移動 ／ ホイール: ズーム</span>
+    </div>
+  </section>
+
+  <!-- 右: CNC 画面＋機械操作盤 -->
+  <section class="panel right">
+    <!-- CNC 画面 -->
+    <div class="cnc">
+      <div class="cnc-head"><span id="scrTitle">位置（総合）</span><span id="scrProg">O----  N-----</span></div>
+      <div class="cnc-body">
+        <div class="scr" id="scrPos">
+          <div class="pos4">
+            <div><h4>相対座標</h4><table><tr><th>X</th><td id="rlx"></td></tr><tr><th>Y</th><td id="rly"></td></tr><tr><th>Z</th><td id="rlz"></td></tr></table></div>
+            <div><h4>絶対座標</h4><table><tr><th>X</th><td id="abx"></td></tr><tr><th>Y</th><td id="aby"></td></tr><tr><th>Z</th><td id="abz"></td></tr></table></div>
+            <div><h4>機械座標</h4><table><tr><th>X</th><td id="mcx"></td></tr><tr><th>Y</th><td id="mcy"></td></tr><tr><th>Z</th><td id="mcz"></td></tr></table></div>
+            <div><h4>残移動量</h4><table><tr><th>X</th><td id="dgx"></td></tr><tr><th>Y</th><td id="dgy"></td></tr><tr><th>Z</th><td id="dgz"></td></tr></table></div>
+          </div>
+          <div class="pos-info">
+            <div><span>実送り</span><b id="iF">0</b><small>mm/min</small></div>
+            <div><span>実主軸</span><b id="iS">0</b><small>min⁻¹</small></div>
+            <div><span>T</span><b id="iT">00</b><small id="iTn"></small></div>
+            <div><span>H / D</span><b id="iHD">0 / 0</b></div>
+            <div><span>サイクル</span><b id="cycTime">00:00.0</b></div>
+            <div><span>加工数</span><b id="iParts">0</b></div>
+          </div>
+          <div class="modal-line" id="modalLine">G00 G17 G90 G94 G54 G40 G49 G80 G98 G21</div>
+          <div class="ref-lamps">原点復帰 <i id="refX">X</i><i id="refY">Y</i><i id="refZ">Z</i>
+            <button id="btnOrigin" class="mini" title="相対座標を 0 にする（オリジン）">相対を 0 に</button></div>
+        </div>
+        <div class="scr" id="scrOfs" hidden>
+          <table class="ofs-tbl">
+            <thead><tr><th>番号</th><th>長さ形状 H</th><th>長さ摩耗</th><th>径形状 D</th><th>径摩耗</th></tr></thead>
+            <tbody id="ofsBody"></tbody>
+          </table>
+          <div class="row-btns"><button id="btnMeasure" class="mini" title="工具表（実際の工具）から長さと径を測り直して入れる">工具表から測定し直す</button></div>
+        </div>
+        <div class="scr" id="scrWcs" hidden>
+          <table class="ofs-tbl wcs-tbl">
+            <thead><tr><th></th><th>X</th><th>Y</th><th>Z</th></tr></thead>
+            <tbody id="wcsBody"></tbody>
+          </table>
+          <div class="row-btns"><button id="btnSetG54" class="mini" title="素材の左手前・上面を G54 の原点にする（芯出し・測定の代わり）">G54 を素材の左手前上面に合わせる</button></div>
+          <p class="note">値は機械座標（ゲージラインの位置）です。Z は「工具長 0 の刃先がワーク上面に来る機械座標」。</p>
+        </div>
+        <div class="scr" id="scrAlm" hidden>
+          <ul id="almList" class="alm-list"></ul>
+        </div>
+        <div class="scr" id="scrMag" hidden>
+          <table class="ofs-tbl mag-tbl">
+            <thead><tr><th>ポット</th><th>工具</th><th>種類</th><th>径</th><th>突出し</th></tr></thead>
+            <tbody id="magBody"></tbody>
+          </table>
+          <p class="note">ランダムポット式：外した工具は、次の工具が入っていたポットに戻ります。</p>
+        </div>
+      </div>
+      <div class="cnc-status"><span id="stMode">REF</span><span id="stRun">****</span><span id="stMtn">***</span><span id="stAlm" class="alm"></span><span id="stClock"></span></div>
+      <div class="softkeys">
+        <button data-scr="scrPos" class="on">位置</button>
+        <button data-scr="scrOfs">工具補正</button>
+        <button data-scr="scrWcs">ワーク座標</button>
+        <button data-scr="scrMag">マガジン</button>
+        <button data-scr="scrAlm">アラーム</button>
+      </div>
+      <div class="cnc-keys"><button id="btnReset" class="reset-key">RESET</button></div>
+    </div>
+
+    <!-- 機械操作盤 -->
+    <div class="mop">
+      <div class="mop-row modes" id="modeSel">
+        <button data-mode="EDIT">編集<i></i></button>
+        <button data-mode="MEM">メモリ<i></i></button>
+        <button data-mode="MDI">MDI<i></i></button>
+        <button data-mode="REF">原点復帰<i></i></button>
+        <button data-mode="JOG">ジョグ<i></i></button>
+        <button data-mode="HND">ハンドル<i></i></button>
+      </div>
+      <div class="mop-row run-btns">
+        <button id="btnStart" class="op start">サイクル<br>スタート</button>
+        <button id="btnHold" class="op hold">フィード<br>ホールド</button>
+        <button id="btnEmg" class="emg" title="非常停止（押すとロック、もう一度で解除）"><span>非常停止</span></button>
+      </div>
+      <div class="mop-row toggles">
+        <button id="btnSingle" class="tg">シングル<br>ブロック</button>
+        <button id="btnSkip" class="tg">ブロック<br>スキップ</button>
+        <button id="btnOpt" class="tg">オプショナル<br>ストップ</button>
+        <button id="btnDoor" class="tg">扉<br>開／閉</button>
+      </div>
+      <div class="mop-row dials">
+        <label>送りオーバライド<select id="feedOv"></select></label>
+        <label>早送りオーバライド<select id="rapidOv"><option value="1">F0</option><option value="25">25%</option><option value="50">50%</option><option value="100" selected>100%</option></select></label>
+        <label>主軸オーバライド<select id="spOv"></select></label>
+      </div>
+      <div class="mop-row manual" id="manualBox">
+        <div class="jog">
+          <div class="jog-grid">
+            <span></span><button data-jog="y+">+Y</button><button data-jog="z+">+Z</button>
+            <button data-jog="x-">−X</button><button id="btnRapidJog" class="tg rapid-key" title="押しながらジョグで早送り">早送り</button><button data-jog="x+">+X</button>
+            <button data-jog="z-">−Z</button><button data-jog="y-">−Y</button><span></span>
+          </div>
+          <label>ジョグ送り<select id="jogFeed"></select></label>
+        </div>
+        <div class="hnd">
+          <div class="hnd-sel">
+            <div class="seg" id="hndAxis"><button data-v="x">X</button><button data-v="y">Y</button><button data-v="z">Z</button></div>
+            <div class="seg" id="hndMul"><button data-v="1">×1</button><button data-v="10">×10</button><button data-v="100">×100</button></div>
+          </div>
+          <div class="wheel-wrap">
+            <svg id="wheel" viewBox="-60 -60 120 120" width="118" height="118">
+              <circle r="56" class="w-rim"/><g id="wheelRot"><circle r="46" class="w-face"/><g id="wheelTicks"></g><circle cx="0" cy="-32" r="7" class="w-knob"/></g>
+            </svg>
+            <div class="wheel-btns"><button id="hndMinus" class="mini">−</button><button id="hndPlus" class="mini">＋</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="mop-row spindle">
+        <span class="lbl">主軸</span><button id="spCW" class="tg">正転</button><button id="spStop">停止</button><button id="spCCW" class="tg">逆転</button>
+        <span class="lbl">クーラント</span><button id="clOn" class="tg">ON</button><button id="clOff">OFF</button>
+      </div>
+    </div>
+
+    <!-- シミュレータの設定（機械の操作ではないもの） -->
+    <details class="simset" open>
+      <summary>シミュレータの設定</summary>
+      <div class="ovr-row"><label>シミュレーション速度</label></div>
+      <div class="seg" id="speedSeg"><button data-v="1">×1</button><button data-v="3">×3</button><button data-v="10">×10</button><button data-v="50">×50</button><button data-v="0">最大</button></div>
+      <div class="tabs">
+        <button data-tab="tTools">工具表</button>
+        <button data-tab="tStock">素材</button>
+        <button data-tab="tView">表示</button>
+        <button data-tab="tParam">パラメータ</button>
+      </div>
+      <div class="tab" id="tTools">
+        <table class="tooltbl">
+          <thead><tr><th>T</th><th>種類</th><th>径</th><th>突出し</th><th></th></tr></thead>
+          <tbody id="toolBody"></tbody>
+        </table>
+        <div class="row-btns">
+          <button id="btnAddTool" class="mini">＋ 工具を追加</button>
+          <button id="btnDefTools" class="mini">初期値に戻す</button>
+        </div>
+        <p class="note">実際に付いている工具です。工具長 = ホルダ 65mm ＋ 突出し。変えると補正画面の H・D も測り直します（マガジンは 14 本まで）。</p>
+      </div>
+      <div class="tab" id="tStock" hidden>
+        <div class="form">
+          <label>X 幅<input id="stX" type="number" min="10" max="500" step="1"><span>mm</span></label>
+          <label>Y 奥行<input id="stY" type="number" min="10" max="300" step="1"><span>mm</span></label>
+          <label>Z 高さ<input id="stZ" type="number" min="5" max="200" step="1"><span>mm</span></label>
+          <label>つかみ代<input id="stGrip" type="number" min="2" max="40" step="1"><span>mm</span></label>
+          <label>分解能<select id="stRes">
+            <option value="0.25">0.25 mm（標準）</option>
+            <option value="0.5">0.5 mm（軽量）</option>
+            <option value="1">1.0 mm（とても軽い）</option>
+          </select><span></span></label>
+        </div>
+        <label class="chk"><input type="checkbox" id="stAutoG54"> 素材を変えたら G54 も合わせる</label>
+        <button id="btnStock" class="mini wide-btn">適用してワーク交換</button>
+        <p class="note">素材はバイスで手前と奥からつかみます（口金の高さ 45mm、上面から下へ「つかみ代」だけ口金がかかる）。</p>
+      </div>
+      <div class="tab" id="tView" hidden>
+        <label class="chk"><input type="checkbox" id="vPath"> 工具経路を表示</label>
+        <label class="chk"><input type="checkbox" id="vCover"> カメラ側のカバーを隠す</label>
+        <label class="chk"><input type="checkbox" id="vDepth"> 加工面を深さで色分け</label>
+        <label class="chk"><input type="checkbox" id="vChips"> 切りくずを残す</label>
+        <button id="btnClearChips" class="mini">切りくずを掃除</button>
+      </div>
+      <div class="tab" id="tParam" hidden>
+        <label class="chk"><input type="checkbox" id="pLinRapid"> 早送りを直線補間型にする（オフ＝各軸が別々に動く非直線型）</label>
+        <label class="chk"><input type="checkbox" id="pNeedRef"> 電源投入後は原点復帰が必要（インクリメンタル検出器）。オフ＝アブソリュート検出器で原点復帰は不要</label>
+        <p class="note">早送り 36,000 mm/min・加速度 4,000 mm/s²、ATC 1.8 秒、主軸の加速 6,000 min⁻¹/秒、ストローク X600 / Y400 / Z510。</p>
+      </div>
+    </details>
+  </section>
+</main>
+
+<div id="helpDlg" class="modal" hidden>
+  <div class="modal-box">
+    <button class="modal-close" id="helpClose" title="閉じる">×</button>
+    <h2>使い方</h2>
+    <ol>
+      <li><b>原点復帰</b>：アブソリュート検出器の設定（既定）なので、電源を入れてすぐ運転できます。パラメータで「原点復帰が必要」にした場合は、モード［原点復帰］→ ジョグの <b>+Z</b> → <b>+X</b> → <b>+Y</b>（Z を先に上げる）。</li>
+      <li><b>プログラム</b>：モード［編集］で左の欄に入力（上の「サンプル」も編集モードで読めます）。</li>
+      <li><b>自動運転</b>：モード［メモリ］→ 扉を閉める → ［サイクルスタート］。［フィードホールド］で一時停止、［RESET］で止めて先頭に戻ります（機械の位置はそのまま）。</li>
+      <li><b>手動</b>：［ジョグ］は押している間だけ動きます（［早送り］を ON で早送り）。［ハンドル］は軸と倍率を選んでハンドルを回します（ドラッグ・マウスホイール・±ボタン）。</li>
+      <li><b>MDI</b>：モード［MDI］で入力欄に数ブロック書いて［サイクルスタート］（例: <code>G91 G28 Z0.</code>、<code>T3 M6</code>）。</li>
+      <li><b>補正</b>：CNC 画面の［工具補正］で H（工具長）・D（工具径）、［ワーク座標］で G54〜G59 を入れます。<b>H が実際の工具長と違うと、そのまま本当に削り込み・衝突します。</b></li>
+      <li>アラームは CNC 画面の［アラーム］に出ます。原因を直して［RESET］。</li>
+    </ol>
+    <h3>プログラム</h3>
+    <p>左上の一覧で O 番号ごとに何本でも持てます（［新規］［コピー］［削除］）。選んでいるものがメモリ運転の対象です。サンプル・ファイルを読み込むと一覧に追加されます。M98 P□□□□ で一覧の別のプログラムを呼べます。</p>
+    <p>使える G・M コードは上の［G/M コード］ボタンで見られます。</p>
+    <h3>前提と簡略化</h3>
+    <ul class="note-list">
+      <li>アラーム番号は FANUC 系に似せたものです（PS・OT など）。「SIM」が付くものは衝突などシミュレータ独自の検出です。</li>
+      <li>工具径補正は、外側のかどを円弧でつなぎ、スタートアップ・キャンセルは直線（タイプA 相当）で計算します。</li>
+      <li>切削送りの加減速・先読みは省略（早送りだけ台形の加減速）。G66、G68、G10 などは未対応です。カスタムマクロ（G65）は先読みで計算します。</li>
+      <li>素材は「上面の高さ」だけを持つ方式のため、横穴・アンダーカットは表現できません。</li>
+    </ul>
+  </div>
+</div>
+
+<div id="codesDlg" class="modal" hidden>
+  <div class="modal-box">
+    <button class="modal-close" data-close="codesDlg" title="閉じる">×</button>
+    <h2>使える G コード・M コード</h2>
+    <h3>G コード</h3>
+    <table class="codes">
+      <tr><th>G00</th><td>位置決め（早送り）。既定は各軸が別々に動く非直線型</td></tr>
+      <tr><th>G01</th><td>直線補間（F 送り）</td></tr>
+      <tr><th>G02 / G03</th><td>円弧補間 時計回り / 反時計回り（I J K または R。Z を入れるとヘリカル）</td></tr>
+      <tr><th>G04</th><td>ドウェル（P ミリ秒 または X 秒）</td></tr>
+      <tr><th>G17 / G18 / G19</th><td>平面選択 XY / ZX / YZ</td></tr>
+      <tr><th>G20 / G21</th><td>インチ / ミリ</td></tr>
+      <tr><th>G28</th><td>中間点を経由してリファレンス点（機械原点）へ（例: G91 G28 Z0.）</td></tr>
+      <tr><th>G40</th><td>工具径補正 取消し</td></tr>
+      <tr><th>G41 / G42 D</th><td>工具径補正 左 / 右（G17 平面。D は補正画面の番号）</td></tr>
+      <tr><th>G43 / G44 H</th><td>工具長補正 ＋ / −（H は補正画面の番号）</td></tr>
+      <tr><th>G49</th><td>工具長補正 取消し</td></tr>
+      <tr><th>G53</th><td>機械座標で位置決め（1 ブロックだけ）</td></tr>
+      <tr><th>G54〜G59</th><td>ワーク座標系 1〜6（ワーク座標画面の値）</td></tr>
+      <tr><th>G73</th><td>高速深穴サイクル（Q ごとに少し戻す）</td></tr>
+      <tr><th>G76 G87 G88</th><td>ボーリング（G86 と同じ動きで代用）</td></tr>
+      <tr><th>G80</th><td>固定サイクル 取消し</td></tr>
+      <tr><th>G81 / G82</th><td>ドリル / ドリル（穴底ドウェル P）</td></tr>
+      <tr><th>G83</th><td>深穴サイクル（Q ごとに R 点まで戻る）</td></tr>
+      <tr><th>G84</th><td>タッピング（穴底で主軸逆転。F = S × ピッチ）</td></tr>
+      <tr><th>G85 / G89</th><td>ボーリング（送りで戻る / 穴底ドウェル）</td></tr>
+      <tr><th>G86</th><td>ボーリング（穴底で主軸停止 → 早送りで戻る）</td></tr>
+      <tr><th>G90 / G91</th><td>絶対指令 / 相対指令</td></tr>
+      <tr><th>G94 / G95</th><td>毎分送り mm/min / 毎回転送り mm/rev</td></tr>
+      <tr><th>G98 / G99</th><td>固定サイクルの復帰点 イニシャル点 / R 点</td></tr>
+    </table>
+    <h3>M コード</h3>
+    <table class="codes">
+      <tr><th>M00</th><td>プログラムストップ（サイクルスタートで再開）</td></tr>
+      <tr><th>M01</th><td>オプショナルストップ（スイッチ ON のときだけ止まる）</td></tr>
+      <tr><th>M02 / M30</th><td>プログラム終了（M30 で加工数 ＋1・モーダルを初期化）</td></tr>
+      <tr><th>M03 / M04 / M05</th><td>主軸 正転 / 逆転 / 停止（S で回転数）</td></tr>
+      <tr><th>M06</th><td>工具交換（T で選んだ工具。主軸と同じ工具なら何もしない）</td></tr>
+      <tr><th>M08 / M09</th><td>クーラント ON / OFF（M07 も ON）</td></tr>
+      <tr><th>M19</th><td>主軸オリエンテーション</td></tr>
+      <tr><th>M98 P</th><td>サブプログラム呼び出し（P1000 L3 または P31000 ＝ O1000 を 3 回）。10 重まで</td></tr>
+      <tr><th>M99</th><td>サブプログラムから戻る</td></tr>
+    </table>
+    <h3>カスタムマクロ</h3>
+    <table class="codes">
+      <tr><th>G65 P L 引数</th><td>マクロ呼び出し（P 番号、L 回数）。引数 A→#1 B→#2 C→#3 I→#4 J→#5 K→#6 D→#7 E→#8 F→#9 H→#11 M→#13 Q→#17 R→#18 S→#19 T→#20 U→#21 V→#22 W→#23 X→#24 Y→#25 Z→#26。呼ぶたびに新しいローカル変数</td></tr>
+      <tr><th>#1〜#33</th><td>ローカル変数（G65 の引数）。#0 は空</td></tr>
+      <tr><th>#100〜#199</th><td>コモン変数（運転ごとに空に戻る）</td></tr>
+      <tr><th>#500〜#999</th><td>保持型コモン変数（ブラウザに保存）</td></tr>
+      <tr><th>#5001〜#5003 / #5021〜#5023</th><td>今のワーク座標 / 機械座標（読むだけ）</td></tr>
+      <tr><th>#4001〜#4120</th><td>モーダル情報（#4001 G00〜03、#4003 G90/91、#4014 G54〜、#4109 F、#4111 H、#4119 S、#4120 T など）</td></tr>
+      <tr><th>#3000 = n (文)</th><td>アラーム MC3000+n で止める</td></tr>
+      <tr><th>#3006 = 1 (文)</th><td>メッセージを出して止める（サイクルスタートで再開）</td></tr>
+      <tr><th>#i = 式</th><td>代入。+ − * / 、[ ]、MOD AND OR XOR、SIN COS TAN ASIN ACOS ATAN（ATAN[a]/[b]）SQRT ABS ROUND FIX FUP LN EXP</td></tr>
+      <tr><th>X#1 / X[#1+10]</th><td>アドレスに式。空の変数のアドレスは無視</td></tr>
+      <tr><th>IF [条件] GOTO n</th><td>条件 EQ NE GT LT GE LE（同じプログラムの N n へ）</td></tr>
+      <tr><th>IF [条件] THEN #i = 式</th><td>条件が成り立つときだけ代入</td></tr>
+      <tr><th>GOTO n</th><td>N n へ飛ぶ</td></tr>
+      <tr><th>WHILE [条件] DO m ... END m</th><td>くり返し（入れ子可）</td></tr>
+    </table>
+    <h3>そのほか</h3>
+    <table class="codes">
+      <tr><th>F / S / T</th><td>送り速度 / 主軸回転数 / 工具番号（T だけ指令するとマガジンを先に割り出す）</td></tr>
+      <tr><th>N / O</th><td>シーケンス番号 / プログラム番号</td></tr>
+      <tr><th>( ) / ;</th><td>コメント（( ) の入れ子はできません）</td></tr>
+      <tr><th>/（行の先頭）</th><td>ブロックスキップ（スイッチ ON のとき読み飛ばす）</td></tr>
+    </table>
+    <p class="note">マクロはプログラム全体を先読みして計算するので、#5021 などは「その時点の指令位置」です。未対応：G66 モーダル呼び出し、G10、G15/G16 極座標、G51 スケーリング、G68 座標回転、G41/G42 の G18/G19 平面。数値は小数点の有無にかかわらず mm として扱います。</p>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+window.THREE = THREE;
+window.OrbitControls = OrbitControls;
+window.RoomEnvironment = RoomEnvironment;
+// 自作のファイルは普通の <script> で順に読む（file:// で開いても動くように）
+const files = ['js/samples.js', 'js/gcode.js', 'js/stock.js', 'js/machine.js', 'js/app.js'];
+(function next(i) {
+  if (i >= files.length) { document.getElementById('loading').remove(); return; }
+  const s = document.createElement('script');
+  s.src = files[i];
+  s.onload = () => next(i + 1);
+  s.onerror = () => { document.getElementById('loading').textContent = files[i] + ' を読み込めませんでした'; };
+  document.body.appendChild(s);
+})(0);
+</script>
+</body>
+</html>
