@@ -118,7 +118,7 @@
     stock = new Stock(c.x, c.y, c.z, c.res);
     // 素材の見た目（アルミ）：映り込みのある金属。加工面は明るく
     stock.mat.dispose();
-    stock.mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.48, envMap: v3.envMap, envMapIntensity: 0.6 });
+    stock.mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.55, envMap: v3.envMap, envMapIntensity: 0.4 });
     stock.mesh.material = stock.mat;
     stock.depthColor = cfg.view.depth;
     SI = v3.setStock(stock.mesh, c.x, c.y, c.z, c.grip);

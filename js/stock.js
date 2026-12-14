@@ -8,7 +8,7 @@
   const COT59 = 1 / Math.tan(59 * Math.PI / 180); // ドリル先端角118°
   const BASE = [0.13, 0.14, 0.15];  // 未加工面（素材のままの少し暗い肌）
   const WALL = [0.11, 0.12, 0.13];  // 側面
-  const CUT = [0.60, 0.62, 0.66];   // 加工面（削った明るい金属）
+  const CUT = [0.29, 0.30, 0.32];   // 加工面（削った明るい金属）
 
   function hslToRgb(h, s, l, out, o) {
     const k = (n) => (n + h * 12) % 12;
@@ -210,7 +210,10 @@
       const d = -this.h[i];
       if (d < 0.005) { out[o] = BASE[0]; out[o + 1] = BASE[1]; out[o + 2] = BASE[2]; return; }
       if (this.depthColor) hslToRgb(0.55 * (1 - Math.min(1, d / this.sz)), 0.7, 0.55, out, o);
-      else { out[o] = CUT[0]; out[o + 1] = CUT[1]; out[o + 2] = CUT[2]; }
+      else {
+        const k = 1 - 0.35 * Math.min(1, d / Math.max(10, this.sz * 0.6));   // 深い所ほど少し暗く（段の違いが分かるように）
+        out[o] = CUT[0] * k; out[o + 1] = CUT[1] * k; out[o + 2] = CUT[2] * k;
+      }
     }
 
     /** 変更のあった範囲だけ頂点を更新（面の向きは、ずらした後の三角形から面積の重みで求める） */
@@ -287,6 +290,21 @@
             }
           }
           const step = Math.max(dx, dy) * 1.5;
+          // 2 目先までの段差（輪郭線を 2 目の太さにする）
+          let down2 = 0;
+          if (down <= step) {
+            for (let jy = Math.max(0, iy - 2); jy <= Math.min(ny, iy + 2); jy++) {
+              for (let jx = Math.max(0, ix - 2); jx <= Math.min(nx, ix + 2); jx++) {
+                const dh = h[i] - h[jy * W + jx];
+                if (dh > down2) down2 = dh;
+              }
+            }
+          }
+          let k = 1;
+          if (down > step) k = down > 1.5 ? 0.22 : 0.45;        // 壁の上の縁 → 輪郭線（暗い線）
+          else if (down2 > 1.5) k = 0.55;                          // 輪郭線の外側の 1 目（線を太く）
+          else if (up > step) k = 0.4;                             // 壁のふもと → 隅の影（壁全体が暗く見える）
+          if (k < 1) { col[o] *= k; col[o + 1] *= k; col[o + 2] *= k; }
           if (down > step && kind[i] === 1) {   // 壁の上の縁：上と輪郭の向きの中間（角が少し光る）
             nor[o] = nbx[i] * 0.5; nor[o + 1] = 0.87; nor[o + 2] = -nby[i] * 0.5;
           } else if (down > step) {              // 輪郭に寄せていない上の点：上向き（暗いすじを出さない）
