@@ -598,7 +598,8 @@
           default: alarm(tl('PS0010 G{0} は使えない G コードです', g));
         }
       }
-      if (gs.includes(43) || gs.includes(44)) {
+      const g65 = nonModal === 65;   // G65 の H・D は引数（#11・#7）で、補正番号ではない
+      if (!g65 && (gs.includes(43) || gs.includes(44))) {
         if (w.H === undefined) warn(tl('G{0} に H 番号がありません（H{1} のまま）', st.len, st.H));
         else {
           const h = Math.round(w.H);
@@ -607,10 +608,10 @@
         }
         if (st.tool && st.H !== st.tool) warn(tl('G43 の H{0} が主軸の工具 T{1} と違います（H{2} の工具長で補正します）', st.H, st.tool, st.H));
         else if (st.H && !(Hof(st.H) > 0)) warn(tl('H{0} の工具長補正量が 0 です（補正画面を確認）', st.H));
-      } else if (w.H !== undefined && st.len) {
+      } else if (!g65 && w.H !== undefined && st.len) {
         st.H = Math.round(w.H);
       }
-      if (w.D !== undefined) {
+      if (!g65 && w.D !== undefined) {
         const d = Math.round(w.D);
         if (d < 0 || d > 99) alarm(tl('PS0030 補正番号 D{0} が範囲外です（0〜99）', d));
         else st.D = d;

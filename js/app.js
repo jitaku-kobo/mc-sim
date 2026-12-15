@@ -46,9 +46,10 @@
     view: Object.assign({ path: true, cover: true, depth: false, chips: true }, cfg0.view || {}),
     linRapid: cfg0.linRapid ?? false, autoG54: cfg0.autoG54 ?? true,
     // 原点復帰が必要か：既定はアブソリュート検出器（不要）。v2 より前の保存値（既定が「必要」だった）は使わない
-    needRef: cfg0.v >= 2 ? (cfg0.needRef ?? false) : false, v: 4,
+    needRef: cfg0.v >= 2 ? (cfg0.needRef ?? false) : false, v: 5,
   };
   const firstProbe = !(cfg0.v >= 4);   // タッチプローブを入れる前の保存データ → T20 と測定マクロを足す
+  const newMacros = !(cfg0.v >= 5);    // 測定マクロが増えた（O9708）→ 一覧に無いものだけ足す
   const saveCfg = () => store.set('mcsim2.cfg', cfg);
   let tools = loadTools();
   if (firstProbe && !tools.some((t) => t.type === 'probe') && !tools.some((t) => t.t === 20)) tools.push({ t: 20, type: 'probe', dia: 6, len: 95 });
@@ -931,23 +932,28 @@
     const v = (n) => (sim.mvars[n] === undefined ? '  —   ' : sim.mvars[n].toFixed(3));
     txt('measRes', tl('結果 #130 {0}  #131 {1}\n     #132 {2}  #133 {3}', v(130), v(131), v(132), v(133)));
   }
-  const MEAS_V = { z: tl('面の位置'), xp: tl('面の位置'), xm: tl('面の位置'), yp: tl('面の位置'), ym: tl('面の位置'), bore: tl('穴径 D'), boss: tl('ボス径 D'), corner: tl('角 X=Y') };
+  const MEAS_V = { z: tl('面の位置'), xp: tl('面の位置'), xm: tl('面の位置'), yp: tl('面の位置'), ym: tl('面の位置'), bore: tl('穴径 D'), boss: tl('ボス径 D'), corner: tl('角 X=Y'),
+    webx: tl('幅 W'), weby: tl('幅 W'), slotx: tl('幅 W'), sloty: tl('幅 W') };
+  const SIZED = ['bore', 'boss', 'webx', 'weby', 'slotx', 'sloty'];
   $('measType').onchange = () => {
     const k = $('measType').value;
     txt('measVLabel', MEAS_V[k]);
-    if (k === 'bore' || k === 'boss') { if (!(+$('measV').value > 0)) $('measV').value = 30; } else if (+$('measV').value === 30) $('measV').value = 0;
-    $('measZ').disabled = !['bore', 'boss', 'corner'].includes(k);
+    if (SIZED.includes(k)) { if (!(+$('measV').value > 0)) $('measV').value = k === 'bore' || k === 'boss' ? 30 : 50; } else if (+$('measV').value === 30 || +$('measV').value === 50) $('measV').value = 0;
+    $('measZ').disabled = !['bore', 'boss', 'corner', 'webx', 'weby', 'slotx', 'sloty'].includes(k);
   };
   $('measType').onchange();
   $('btnMeasMdi').onclick = () => {
     const k = $('measType').value, v = +$('measV').value, z = +$('measZ').value, S = $('measWcs').value;
     if (!isProbe(sim.tool)) { const pt = tools.find((x) => x.type === 'probe'); addMsg('warn', pt ? tl('先に T{0} M06 でプローブを主軸に付けて、測る所の近くへ動かしてください', pt.t) : tl('工具表にタッチプローブがありません')); return; }
     if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中は入れられません（RESET してから）')); return; }
+    if (SIZED.includes(k) && !(v > 0)) { addMsg('warn', tl('径・幅は 0 より大きい値を入れてください')); return; }
     const nf = (x) => { const r = Math.round(x * 1000) / 1000; return (Object.is(r, -0) ? 0 : r).toFixed(3).replace(/0+$/, ''); };
     const s = S ? ' S' + S : '';
     const body = {
       z: `G65 P9702 Z${nf(v)}${s}`, xp: `G65 P9702 X${nf(v)}${s}`, xm: `G65 P9702 X${nf(v)}${s}`, yp: `G65 P9702 Y${nf(v)}${s}`, ym: `G65 P9702 Y${nf(v)}${s}`,
-      bore: `G65 P9703 D${nf(v)} Z${nf(z)}${S ? ' X0. Y0.' + s : ''}`, boss: `G65 P9704 D${nf(v)} Z${nf(z)}${S ? ' X0. Y0.' + s : ''}`, corner: `G65 P9705 X${nf(v)} Y${nf(v)} Z${nf(z)}${s}`,
+      bore: `G65 P9703 D${nf(v)} Z${nf(z)}${S ? ' X0. Y0.' + s : ''}`, boss: `G65 P9704 D${nf(v)} Z${nf(z)}${S ? ' X0. Y0.' + s : ''}`,
+      webx: `G65 P9708 X${nf(v)} Z${nf(z)}${S ? ' C0.' + s : ''}`, weby: `G65 P9708 Y${nf(v)} Z${nf(z)}${S ? ' C0.' + s : ''}`,
+      slotx: `G65 P9708 X${nf(v)} Z${nf(z)} I1.${S ? ' C0.' + s : ''}`, sloty: `G65 P9708 Y${nf(v)} Z${nf(z)} I1.${S ? ' C0.' + s : ''}`, corner: `G65 P9705 X${nf(v)} Y${nf(v)} Z${nf(z)}${s}`,
     }[k];
     const T = sim.tool;
     setMode('MDI');
@@ -968,12 +974,12 @@ ${body}`;
   }
   $('btnProbeMacros').onclick = () => {
     if (busy()) return;
-    if (!confirm(tl('プログラム一覧の O9701〜O9707 を、元の測定マクロで上書きします。よろしいですか？'))) return;
+    if (!confirm(tl('プログラム一覧の O9701〜O9708 を、元の測定マクロで上書きします。よろしいですか？'))) return;
     commitEditor();
     installProbeMacros(true);
     if (curO >= 9701 && curO <= 9707) { ta.value = curProg().text; renderGutter(); }
     compilePreview();
-    addMsg('info', tl('測定マクロ O9701〜O9707 を入れ直しました'));
+    addMsg('info', tl('測定マクロ O9701〜O9708 を入れ直しました'));
   };
   // ---- アラーム画面 ----
   function renderAlarms() {
@@ -1438,7 +1444,7 @@ ${body}`;
 
   // ================= 起動 =================
   initProgs();
-  if (firstProbe && installProbeMacros(false)) store.set('mcsim2.cfg', cfg);
+  if (newMacros) installProbeMacros(false);
   saveCfg();
   placeStock();
   renderToolTable(); renderOfs(); renderWcs(); renderAlarms();

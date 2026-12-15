@@ -451,21 +451,21 @@ window.I18N_DICT = {
   '<b>手動</b>：<code>T20 M6</code> でプローブを付け、ジョグ・ハンドルで面に当てます（触れると軸が止まり、LED が赤）。CNC 画面［ワーク座標］で G5□ の軸のセルを選び、<code>X-3.</code>（球の半径の分）や <code>Z0</code> を入れて［測定］。':
     ['<b>Manual</b>: mount the probe with <code>T20 M6</code> and touch the face with Jog or Handle (the axis stops on contact and the LED turns red). On the CNC [WORK] screen select the axis cell of G5□, enter <code>X-3.</code> (the ball radius) or <code>Z0</code>, then [Measure].',
      '<b>手动</b>：用 <code>T20 M6</code> 装上测头，用点动・手轮碰触工件面（接触后轴停止，LED 变红）。在 CNC 画面［工件坐标］选择 G5□ 的轴单元格，输入 <code>X-3.</code>（球半径）或 <code>Z0</code> 后按［测量］。'],
-  '<b>プログラム</b>：測定マクロ <code>G65 P9702 Z0. S1</code>（片面）、<code>P9703</code>（穴）、<code>P9704</code>（ボス）、<code>P9705</code>（外側の角）。CNC 画面［プローブ］で種類を選ぶと MDI に入れられます。中身は G31（スキップ）とマクロで書いてあり、一覧の O9701〜O9707 で読めます。':
-    ['<b>Program</b>: probing macros <code>G65 P9702 Z0. S1</code> (single surface), <code>P9703</code> (bore), <code>P9704</code> (boss), <code>P9705</code> (outside corner). On the CNC [PROBE] screen, choose a type to put it into MDI. They are written with G31 (skip) and macro statements; read them as O9701–O9707 in the list.',
-     '<b>程序</b>：测量宏 <code>G65 P9702 Z0. S1</code>（单面）、<code>P9703</code>（孔）、<code>P9704</code>（凸台）、<code>P9705</code>（外角）。在 CNC 画面［测头］选择种类即可放入 MDI。宏由 G31（跳跃）和宏语句编写，可在列表的 O9701〜O9707 中查看。'],
+  '<b>プログラム</b>：測定マクロ <code>G65 P9702 Z0. S1</code>（片面）、<code>P9703</code>（穴）、<code>P9704</code>（ボス）、<code>P9705</code>（外側の角）、<code>P9708</code>（幅の中心：ウェブ・溝）。CNC 画面［プローブ］で種類を選ぶと MDI に入れられます。中身は G31（スキップ）とマクロで書いてあり、一覧の O9701〜O9708 で読めます。':
+    ['<b>Program</b>: probing macros <code>G65 P9702 Z0. S1</code> (single surface), <code>P9703</code> (bore), <code>P9704</code> (boss), <code>P9705</code> (outside corner), <code>P9708</code> (width center: web/slot). On the CNC [PROBE] screen, choose a type to put it into MDI. They are written with G31 (skip) and macro statements; read them as O9701–O9708 in the list.',
+     '<b>程序</b>：测量宏 <code>G65 P9702 Z0. S1</code>（单面）、<code>P9703</code>（孔）、<code>P9704</code>（凸台）、<code>P9705</code>（外角）、<code>P9708</code>（宽度中心：凸台条・槽）。在 CNC 画面［测头］选择种类即可放入 MDI。宏由 G31（跳跃）和宏语句编写，可在列表的 O9701〜O9708 中查看。'],
   '切削送りの加減速・先読みは省略（早送りだけ台形の加減速）。G66、G68 などは未対応です。カスタムマクロ（G65）は先読みで計算します。G31 の結果は、運転中に実際の素材で確かめ、予測と違えばそこから計算し直します。':
     ['Acceleration and look-ahead for cutting feed are omitted (trapezoidal acceleration for rapid only). G66, G68, etc. are not supported. Custom macros (G65) are evaluated by reading ahead. G31 results are checked against the actual stock during operation, and the program is recomputed from there if they differ from the prediction.',
      '省略切削进给的加减速和预读（仅快移为梯形加减速）。不支持 G66、G68 等。用户宏（G65）通过预读计算。G31 的结果在运行中按实际毛坯确认，与预测不同时从该处重新计算。'],
-  'タッチプローブは主軸に付けるだけで有効（実機の電源 ON の M コードは省略）。球は真球で、触れた位置ちょうどで止まります（実機のプリトラベル・行き過ぎは省略）。測定の誤差は格子の細かさで数 µm です。測定マクロ O9701〜O9707 はこのシミュレータ独自のものです。':
-    ['The touch probe is active as soon as it is in the spindle (the M code that switches a real probe on is omitted). The ball is a perfect sphere and stops exactly at the contact point (pre-travel and overshoot of a real probe are omitted). Measuring error is a few µm due to the grid size. Probing macros O9701–O9707 are specific to this simulator.',
-     '测头装到主轴上即生效（省略实机中开启测头的 M 代码）。测球为理想球体，在接触位置准确停止（省略实机的预行程・过冲）。测量误差因网格精度约为几 µm。测量宏 O9701〜O9707 为本模拟器自有。'],
+  'タッチプローブは主軸に付けるだけで有効（実機の電源 ON の M コードは省略）。球は真球で、触れた位置ちょうどで止まります（実機のプリトラベル・行き過ぎは省略）。測定の誤差は格子の細かさで数 µm です。測定マクロ O9701〜O9708 はこのシミュレータ独自のものです。':
+    ['The touch probe is active as soon as it is in the spindle (the M code that switches a real probe on is omitted). The ball is a perfect sphere and stops exactly at the contact point (pre-travel and overshoot of a real probe are omitted). Measuring error is a few µm due to the grid size. Probing macros O9701–O9708 are specific to this simulator.',
+     '测头装到主轴上即生效（省略实机中开启测头的 M 代码）。测球为理想球体，在接触位置准确停止（省略实机的预行程・过冲）。测量误差因网格精度约为几 µm。测量宏 O9701〜O9708 为本模拟器自有。'],
   '値は機械座標（ゲージラインの位置）です。Z は「工具長 0 の刃先がワーク上面に来る機械座標」。手動で原点を取るとき：表のセルを選び（カーソル）、工具を面に当てた位置で「X0」などを入れて［測定］。プローブの球を側面に当てたときは半径の分を入れる（左の面に当てたら X-3.）。':
     ['Values are machine coordinates (gauge line position). Z is "the machine coordinate where a zero-length tool tip reaches the top of the work". To set the origin manually: select a cell (cursor), touch the face with the tool, enter e.g. "X0" and press [Measure]. When the probe ball touches a side face, enter the radius (X-3. when touching the left face).',
      '数值为机械坐标（刀柄基准线位置）。Z 为“长度为 0 的刀尖到达工件上表面时的机械坐标”。手动设定原点：选择单元格（光标），在刀具碰到工件面的位置输入“X0”等后按［测量］。用测球碰侧面时输入球半径（碰左侧面输入 X-3.）。'],
-  '手順：T20 M06 でプローブを付け、ジョグ・ハンドルで測る面の近くへ（側面・穴・ボスは深さまで下げなくてよい種類もあります）→ 種類を選んで［MDI に入れる］→ 扉を閉めて［サイクルスタート］。設定先を選ぶと、面は「面の位置」の値に、穴・ボスは中心が X0 Y0 に、角は「角 X=Y」の値になるよう原点を書き換えます。LED は緑＝待機、赤＝接触。':
-    ['Steps: mount the probe with T20 M06 and move it near the face with Jog/Handle (some types do not need lowering to depth) → choose a type and [To MDI] → close the door and [Cycle Start]. With a target set, the origin is rewritten so that a face becomes the "Face pos." value, a bore/boss center becomes X0 Y0, and a corner becomes the "Corner X=Y" value. LED: green = ready, red = contact.',
-     '步骤：用 T20 M06 装上测头，用点动・手轮移到被测面附近（有些种类不必下降到测量深度）→ 选择种类后按［放入 MDI］→ 关门后按［循环启动］。选择设定对象后，单面设为“面位置”的值，孔・凸台的中心设为 X0 Y0，外角设为“角 X=Y”的值。LED 绿＝待机，红＝接触。'],
+  '手順：T20 M06 でプローブを付け、ジョグ・ハンドルで測る面の近くへ（側面・穴・ボスは深さまで下げなくてよい種類もあります）→ 種類を選んで［MDI に入れる］→ 扉を閉めて［サイクルスタート］。設定先を選ぶと、面は「面の位置」の値に、穴・ボス・幅・溝は中心が 0 に、角は「角 X=Y」の値になるよう原点を書き換えます。LED は緑＝待機、赤＝接触。':
+    ['Steps: mount the probe with T20 M06 and move it near the face with Jog/Handle (some types do not need lowering to depth) → choose a type and [To MDI] → close the door and [Cycle Start]. With a target set, the origin is rewritten so that a face becomes the "Face pos." value, a bore/boss/width/slot center becomes 0, and a corner becomes the "Corner X=Y" value. LED: green = ready, red = contact.',
+     '步骤：用 T20 M06 装上测头，用点动・手轮移到被测面附近（有些种类不必下降到测量深度）→ 选择种类后按［放入 MDI］→ 关门后按［循环启动］。选择设定对象后，单面设为“面位置”的值，孔・凸台・宽度・槽的中心设为 0，外角设为“角 X=Y”的值。LED 绿＝待机，红＝接触。'],
   'ワーク座標の設定（P1〜6 ＝ G54〜G59。G91 なら加算）。L10/L11/L12/L13 P R で工具補正（H 形状・H 摩耗・D 形状・D 摩耗）':
     ['Set work offsets (P1–6 = G54–G59; added in G91). L10/L11/L12/L13 P R set tool offsets (H geometry, H wear, D geometry, D wear)',
      '设定工件坐标（P1〜6 ＝ G54〜G59，G91 时为增量）。L10/L11/L12/L13 P R 设定刀补（H 形状・H 磨损・D 形状・D 磨损）'],
@@ -478,9 +478,9 @@ window.I18N_DICT = {
   'タッチプローブで原点を取る':
     ['Setting the origin with the touch probe',
      '用测头设定原点'],
-  'サンプル「タッチプローブ：…」に、測ってから加工する例と、加工した穴を測る例があります。':
-    ['The "Touch probe: …" samples show measuring before machining and measuring a machined bore.',
-     '示例“测头：…”中有先测量再加工的例子和测量已加工孔的例子。'],
+  'サンプル「タッチプローブ：…」に、測ってから加工する例、加工した穴を測る例、ワーク寸法を変数（#101〜）にして中心を原点にする例があります。':
+    ['The "Touch probe: …" samples show measuring before machining, measuring a machined bore, and setting the center as origin with the work size in variables (#101–).',
+     '示例“测头：…”中有先测量再加工、测量已加工孔、以及用变量（#101〜）指定工件尺寸并以中心为原点的例子。'],
   '測定':
     ['Measure',
      '测量'],
@@ -535,9 +535,9 @@ window.I18N_DICT = {
   'MDI に入れる':
     ['To MDI',
      '放入 MDI'],
-  '測定マクロ O9701〜O9707 を入れ直す':
-    ['Reinstall probing macros O9701–O9707',
-     '重新装入测量宏 O9701〜O9707'],
+  '測定マクロ O9701〜O9708 を入れ直す':
+    ['Reinstall probing macros O9701–O9708',
+     '重新装入测量宏 O9701〜O9708'],
   'スキップ（タッチプローブが触れたら止まって次のブロックへ。止まった位置は #5061〜#5063。触れなければ終点まで）':
     ['Skip (stops when the touch probe makes contact and goes to the next block; the stop position is in #5061–#5063; without contact it moves to the end point)',
      '跳跃（测头接触后停止并转到下一程序段。停止位置在 #5061〜#5063。未接触则移动到终点）'],
@@ -547,9 +547,9 @@ window.I18N_DICT = {
   'ワーク座標 G54〜G59 の X Y Z（#5221 = G54 X、20 番ずつ。書き込むと画面の値も変わる）':
     ['X Y Z of work offsets G54–G59 (#5221 = G54 X, steps of 20; writing also changes the screen values)',
      '工件坐标 G54〜G59 的 X Y Z（#5221 = G54 X，每 20 号一组。写入后画面值也会改变）'],
-  '測定マクロ（保護移動・片面・穴・ボス・外側の角）。結果は #130〜#133。S1〜S6 で G54〜G59 を書き換え':
-    ['Probing macros (protected move, single surface, bore, boss, outside corner). Results in #130–#133. S1–S6 rewrites G54–G59',
-     '测量宏（保护移动・单面・孔・凸台・外角）。结果在 #130〜#133。S1〜S6 改写 G54〜G59'],
+  '測定マクロ（保護移動・片面・穴・ボス・外側の角・幅の中心）。結果は #130〜#133。S1〜S6 で G54〜G59 を書き換え':
+    ['Probing macros (protected move, single surface, bore, boss, outside corner, width center). Results in #130–#133. S1–S6 rewrites G54–G59',
+     '测量宏（保护移动・单面・孔・凸台・外角・宽度中心）。结果在 #130〜#133。S1〜S6 改写 G54〜G59'],
   'キー入力（アドレスを省くとカーソルの軸）':
     ['Key input (without an address, the cursor axis is used)',
      '键入（省略地址时为光标所在轴）'],
@@ -571,9 +571,9 @@ window.I18N_DICT = {
   'この測定の G65 のブロックを MDI に入れる（サイクルスタートで実行）':
     ['Put the G65 block for this measurement into MDI (run with Cycle Start)',
      '将此测量的 G65 程序段放入 MDI（按循环启动执行）'],
-  'プログラム一覧に O9701〜O9707 を入れ直す':
-    ['Reinstall O9701–O9707 in the program list',
-     '在程序列表中重新装入 O9701〜O9707'],
+  'プログラム一覧に O9701〜O9708 を入れ直す':
+    ['Reinstall O9701–O9708 in the program list',
+     '在程序列表中重新装入 O9701〜O9708'],
   'タッチプローブ':
     ['Touch probe',
      '测头'],
@@ -655,12 +655,12 @@ window.I18N_DICT = {
   'MDI に入れました: {0}　（扉を閉めて［サイクルスタート］）':
     ['Put into MDI: {0}  (close the door and [Cycle Start])',
      '已放入 MDI: {0}　（关门后按［循环启动］）'],
-  'プログラム一覧の O9701〜O9707 を、元の測定マクロで上書きします。よろしいですか？':
-    ['Overwrite O9701–O9707 in the program list with the original probing macros?',
-     '用原始测量宏覆盖程序列表中的 O9701〜O9707，可以吗？'],
-  '測定マクロ O9701〜O9707 を入れ直しました':
-    ['Reinstalled probing macros O9701–O9707',
-     '已重新装入测量宏 O9701〜O9707'],
+  'プログラム一覧の O9701〜O9708 を、元の測定マクロで上書きします。よろしいですか？':
+    ['Overwrite O9701–O9708 in the program list with the original probing macros?',
+     '用原始测量宏覆盖程序列表中的 O9701〜O9708，可以吗？'],
+  '測定マクロ O9701〜O9708 を入れ直しました':
+    ['Reinstalled probing macros O9701–O9708',
+     '已重新装入测量宏 O9701〜O9708'],
   '測定（タッチプローブ）':
     ['Probe (touch probe)',
      '测量（测头）'],
@@ -697,4 +697,11 @@ window.I18N_DICT = {
   'タッチプローブ：加工した穴の中心と径を測る（機内計測）':
     ['Touch probe: measure center and dia. of a machined bore (in-process)',
      '测头：测量已加工孔的中心和直径（机内测量）'],
+  'X 幅の中心（ウェブ：外側の 2 面）': ['X width center (web: 2 outer faces)', 'X 宽度中心（凸台条：外侧 2 面）'],
+  'Y 幅の中心（ウェブ：外側の 2 面）': ['Y width center (web: 2 outer faces)', 'Y 宽度中心（凸台条：外侧 2 面）'],
+  'X 溝の中心（内側の 2 面）': ['X slot center (2 inner faces)', 'X 槽中心（内侧 2 面）'],
+  'Y 溝の中心（内側の 2 面）': ['Y slot center (2 inner faces)', 'Y 槽中心（内侧 2 面）'],
+  '幅 W': ['Width W', '宽度 W'],
+  '径・幅は 0 より大きい値を入れてください': ['Enter a diameter/width greater than 0', '直径・宽度请输入大于 0 的值'],
+  'タッチプローブ：ワーク寸法を変数で（中心・上面を原点に、幅を確認）': ['Touch probe: work size in variables (center/top as origin, check widths)', '测头：用变量指定工件尺寸（以中心・上表面为原点，确认宽度）'],
 };
