@@ -66,22 +66,22 @@
     if (useR) {
       const r = w.R * sc, ar = Math.abs(r);
       const da = a1 - a0, db = b1 - b0, d = Math.hypot(da, db);
-      if (d < 1e-9) return { err: 'R指定では全円を指令できません（I・J で中心を指令してください）' };
-      if (d > 2 * ar + 1e-4) return { err: 'PS0020 円弧の半径 R が小さすぎます（始点と終点の距離が直径より大きい）' };
+      if (d < 1e-9) return { err: tl('R指定では全円を指令できません（I・J で中心を指令してください）') };
+      if (d > 2 * ar + 1e-4) return { err: tl('PS0020 円弧の半径 R が小さすぎます（始点と終点の距離が直径より大きい）') };
       const h = Math.sqrt(Math.max(0, ar * ar - d * d / 4));
       let sgn = cw ? 1 : -1;
       if (r < 0) sgn = -sgn;
       ca = (a0 + a1) / 2 + sgn * h * db / d;
       cb = (b0 + b1) / 2 - sgn * h * da / d;
     } else {
-      if (w[p.ia] === undefined && w[p.ib] === undefined) return { err: '円弧の中心（I・J・K）または半径 R がありません' };
+      if (w[p.ia] === undefined && w[p.ib] === undefined) return { err: tl('円弧の中心（I・J・K）または半径 R がありません') };
       ca = a0 + (w[p.ia] || 0) * sc;
       cb = b0 + (w[p.ib] || 0) * sc;
     }
     const r0 = Math.hypot(a0 - ca, b0 - cb), r1 = Math.hypot(a1 - ca, b1 - cb);
-    if (r0 < 1e-6) return { err: '円弧の中心が始点と一致しています' };
+    if (r0 < 1e-6) return { err: tl('円弧の中心が始点と一致しています') };
     if (Math.abs(r0 - r1) > Math.max(0.02, r0 * 0.002)) {
-      return { err: `PS0020 円弧の終点が半径と合いません（始点側 R${r0.toFixed(3)} / 終点側 R${r1.toFixed(3)}）` };
+      return { err: tl('PS0020 円弧の終点が半径と合いません（始点側 R{0} / 終点側 R{1}）', r0.toFixed(3), r1.toFixed(3)) };
     }
     const full = Math.hypot(a1 - a0, b1 - b0) < 1e-6;
     return { ca, cb, r: r0, full };
@@ -177,29 +177,29 @@
       if (c === '-') { i++; return -num(primary()); }
       if (c === '+') { i++; return primary(); }
       if (c === '#') { i++; const n = primary(); return getVar(Math.round(num(n))); }
-      if (c === '[') { i++; const v = expr(); if (!eat(']')) err('] がありません'); return v; }
+      if (c === '[') { i++; const v = expr(); if (!eat(']')) err(tl('] がありません')); return v; }
       const m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));
       if (m) { i += m[0].length; return parseFloat(m[0]); }
       const f = word();
       if (f && FUNCS[f] !== undefined) {
         i += f.length;
-        if (!eat('[')) err(f + ' の後に [ が必要です');
+        if (!eat('[')) err(f + tl(' の後に [ が必要です'));
         const a = num(expr());
         if (f === 'ATAN' && (eat(',') || (eat(']') && eat('/') && eat('[')))) {   // ATAN[a]/[b] または ATAN[a,b]
-          const b = num(expr()); if (!eat(']')) err('] がありません');
+          const b = num(expr()); if (!eat(']')) err(tl('] がありません'));
           return Math.atan2(a, b) / D2R;
         }
-        if (!eat(']')) err('] がありません');
+        if (!eat(']')) err(tl('] がありません'));
         return FUNCS[f](a);
       }
-      err('式を読めません: ' + s.slice(i, i + 12));
+      err(tl('式を読めません: ') + s.slice(i, i + 12));
     }
     function mul() {
       let v = primary();
       for (;;) {
         ws();
         if (s[i] === '*') { i++; v = num(v) * num(primary()); }
-        else if (s[i] === '/') { i++; const b = num(primary()); if (b === 0) err('0 で割りました'); v = num(v) / b; }
+        else if (s[i] === '/') { i++; const b = num(primary()); if (b === 0) err(tl('0 で割りました')); v = num(v) / b; }
         else if (word() === 'MOD') { i += 3; v = num(v) % num(primary()); }
         else if (word() === 'AND') { i += 3; v = (num(v) & num(primary())); }
         else return v;
@@ -241,7 +241,7 @@
     while (i < body.length) {
       const c = body[i];
       if (c === ' ' || c === '\t' || c === '/') { i++; continue; }
-      if (!/[A-Z]/.test(c)) throw new Error('解釈できない文字があります: ' + body.slice(i, i + 8));
+      if (!/[A-Z]/.test(c)) throw new Error(tl('解釈できない文字があります: ') + body.slice(i, i + 8));
       i++;
       const r = ex.read(body, i, false);
       i = r.end;
@@ -319,7 +319,7 @@
       if (n >= 100 && n <= 199) return common[n];
       if (n >= 500 && n <= 999) return keep[n];
       if (n >= 1000) return vreadSys(n);
-      throw new Error(`#${n} は使えない変数番号です`);
+      throw new Error(tl('#{0} は使えない変数番号です', n));
     };
     const ex = makeExpr(getVar);
     // 各行の N 番号（GOTO の飛び先）と、O 番号の行（プログラムの区切り）
@@ -345,7 +345,7 @@
     let pc = mainStart, count = 0;
     const inMain = () => stack.length === 0;
     while (pc < lines.length && !ended) {
-      if (++count > MAX_BLOCKS) { alarms.push({ line: pc, msg: 'ブロック数が多すぎます（M99 の無限ループなど）' }); break; }
+      if (++count > MAX_BLOCKS) { alarms.push({ line: pc, msg: tl('ブロック数が多すぎます（M99 の無限ループなど）') }); break; }
       const li = pc;
       pc++;
       const raw = lines[li];
@@ -359,8 +359,8 @@
       // 別の O 番号に入った = そのプログラムの終わりを越えた
       const oMatch = trimmed.match(/^O(\d+)/i);
       if (oMatch && li !== mainStart && !(stack.length && li === stack[stack.length - 1].start - 1)) {
-        if (inMain()) { warnings.push({ line: li - 1 < 0 ? 0 : li - 1, msg: 'プログラム終了（M30）がないまま次のプログラム（O 番号）に来ました' }); break; }
-        warnings.push({ line: li, msg: 'サブプログラムに M99 がありません' });
+        if (inMain()) { warnings.push({ line: li - 1 < 0 ? 0 : li - 1, msg: tl('プログラム終了（M30）がないまま次のプログラム（O 番号）に来ました') }); break; }
+        warnings.push({ line: li, msg: tl('サブプログラムに M99 がありません') });
         const fr = stack.pop(); pc = fr.ret; if (fr.macro) L = fr.saved; continue;
       }
       if (trimmed[0] === '/' && opts.blockSkip) continue;  // ブロックスキップ
@@ -378,19 +378,19 @@
             const r = ex.read(str, 1, false);
             const n = Math.round(r.v === undefined ? 0 : r.v);
             const eq = str.indexOf('=', r.end);
-            if (eq < 0) throw new Error('= がありません');
+            if (eq < 0) throw new Error(tl('= がありません'));
             const v = ex.read(str, eq + 1, true).v;
             if (n >= 1 && n <= 33) L[n] = v;
             else if (n >= 100 && n <= 199) common[n] = v;
             else if (n >= 500 && n <= 999) keep[n] = v;
-            else if (n === 3000) { fail(`MC${3000 + Math.round(v || 0)} ${cmt.trim() || 'マクロのアラーム'}`); return; }
+            else if (n === 3000) { fail(`MC${3000 + Math.round(v || 0)} ${cmt.trim() || tl('マクロのアラーム')}`); return; }
             else if (n === 3006) { mstep.actions.push({ type: 'stop', optional: false, msg: cmt.trim() }); steps.push(mstep); return; }
-            else throw new Error(`#${n} には書き込めません`);
+            else throw new Error(tl('#{0} には書き込めません', n));
           };
           const jump = (n) => {   // GOTO n：同じプログラムの中の N 番号へ
             const [a, b] = progRange(li);
             for (let k = a; k < b; k++) if (lineN[k] === n) { pc = k; return; }
-            throw new Error(`GOTO の飛び先 N${n} が見つかりません`);
+            throw new Error(tl('GOTO の飛び先 N{0} が見つかりません', n));
           };
           let m;
           if (body[0] === '#') assign(body);
@@ -400,12 +400,12 @@
             let g;
             if ((g = /^GOTO\s*(.+)$/.exec(rest))) { if (r.v) jump(Math.round(ex.read(g[1], 0, true).v)); }
             else if ((g = /^THEN\s*(#.*)$/.exec(rest))) { if (r.v) assign(g[1]); }
-            else throw new Error('IF の後は GOTO か THEN です');
+            else throw new Error(tl('IF の後は GOTO か THEN です'));
           } else if ((m = /^GOTO\s*(.+)$/.exec(body))) jump(Math.round(ex.read(m[1], 0, true).v));
           else if ((m = /^WHILE\s*\[/.exec(body))) {
             const r = ex.read(body, m[0].length - 1, false);
             const d = /^DO\s*(\d+)/.exec(body.slice(r.end).trim());
-            if (!d) throw new Error('WHILE の後に DO 番号がありません');
+            if (!d) throw new Error(tl('WHILE の後に DO 番号がありません'));
             const id = +d[1], loops = loopsNow();
             const k = loops.findIndex((x) => x.id === id);
             if (k >= 0) loops.splice(k);
@@ -414,17 +414,17 @@
               const [, b] = progRange(li);
               let k2 = li + 1;
               for (; k2 < b; k2++) if (new RegExp('^\\s*(N\\d+\\s*)?END\\s*' + id + '\\b', 'i').test(lines[k2].replace(/\([^)]*\)/g, ''))) break;
-              if (k2 >= b) throw new Error(`WHILE ... DO${id} に対応する END${id} がありません`);
+              if (k2 >= b) throw new Error(tl('WHILE ... DO{0} に対応する END{1} がありません', id, id));
               pc = k2 + 1;
             }
           } else if ((m = /^DO\s*(\d+)/.exec(body))) { const loops = loopsNow(); loops.push({ id: +m[1], line: li, forever: true }); }
           else if ((m = /^END\s*(\d+)/.exec(body))) {
             const id = +m[1], loops = loopsNow(), k = loops.findIndex((x) => x.id === id);
-            if (k < 0) throw new Error(`END${id} に対応する DO${id} がありません`);
+            if (k < 0) throw new Error(tl('END{0} に対応する DO{1} がありません', id, id));
             const lp = loops[k];
             if (lp.forever) pc = lp.line + 1; else { loops.splice(k); pc = lp.line; }
           }
-        } catch (e) { fail('PS0114 マクロの書き方が正しくありません: ' + e.message); }
+        } catch (e) { fail(tl('PS0114 マクロの書き方が正しくありません: ') + e.message); }
         if (ended) break;
         continue;
       }
@@ -433,7 +433,7 @@
         try { words = wordsWithExpr(body, ex); }
         catch (e) { alarms.push({ line: li, msg: 'PS0114 ' + e.message }); steps.push({ line: li, text: trimmed, actions: [{ type: 'alarm', msg: 'PS0114 ' + e.message }] }); break; }
       } else ({ words, leftover } = parseLine(raw));
-      if (leftover) warn('解釈できない文字があります: ' + leftover);
+      if (leftover) warn(tl('解釈できない文字があります: ') + leftover);
       if (!words.length) continue;
 
       const step = { line: li, text: trimmed, actions: [] };
@@ -448,7 +448,7 @@
         else if (wd.L === 'M') ms.push(Math.round(wd.v));
         else if (wd.L === 'N' || wd.L === 'O') { /* シーケンス番号・プログラム番号 */ }
         else {
-          if (w[wd.L] !== undefined) warn(`アドレス ${wd.L} が重複しています`);
+          if (w[wd.L] !== undefined) warn(tl('アドレス {0} が重複しています', wd.L));
           w[wd.L] = wd.v;
         }
       }
@@ -473,15 +473,15 @@
         mpos = cp(to);
       };
       const checkFeed = () => {
-        if (!st.tool) warnOnce('notool', '工具が付いていない状態で切削送りを指令しています');
+        if (!st.tool) warnOnce('notool', tl('工具が付いていない状態で切削送りを指令しています'));
         if (rate() > 0) return true;
-        alarm(st.perRev && st.feed > 0 ? 'PS0011 毎回転送り（G95）で主軸回転数 S が 0 です' : 'PS0011 送り速度 F が指令されていません');
+        alarm(st.perRev && st.feed > 0 ? tl('PS0011 毎回転送り（G95）で主軸回転数 S が 0 です') : tl('PS0011 送り速度 F が指令されていません'));
         return false;
       };
       const toolChange = () => {
-        if (st.next && !tools[st.next]) { alarm(`工具交換できません: T${st.next} が工具表（マガジン）にありません`); return; }
+        if (st.next && !tools[st.next]) { alarm(tl('工具交換できません: T{0} が工具表（マガジン）にありません', st.next)); return; }
         if (st.next === st.tool) return;                     // 同じ工具なら交換しない（工具交換マクロと同じ）
-        if (st.comp !== 40) warnOnce('tccomp', '工具径補正中に工具交換しています（G40 で取り消してください）');
+        if (st.comp !== 40) warnOnce('tccomp', tl('工具径補正中に工具交換しています（G40 で取り消してください）'));
         if (st.spin) { st.spin = 0; act({ type: 'spindle', dir: 0, S: st.S }); }
         moveM({ x: mpos.x, y: mpos.y, z: 0 });            // Z 軸を工具交換位置（機械原点）へ
         act({ type: 'toolchange', tool: st.next, from: st.tool });
@@ -489,20 +489,20 @@
       };
       const runCycle = () => {
         const c = st.cyc, code = st.cycle;
-        if (c.R === null || c.Z === null) { alarm('固定サイクルに R点 または Z点 の指令がありません'); return; }
+        if (c.R === null || c.Z === null) { alarm(tl('固定サイクルに R点 または Z点 の指令がありません')); return; }
         if (!checkFeed()) return;
-        if (st.comp !== 40) { alarm('工具径補正中（G41/G42）は固定サイクルを使えません（G40 で取り消してください）'); return; }
+        if (st.comp !== 40) { alarm(tl('工具径補正中（G41/G42）は固定サイクルを使えません（G40 で取り消してください）')); return; }
         const p0 = wpos();
         const x = axis('X', p0.x), y = axis('Y', p0.y);
         const R = st.abs ? c.R : st.initZ + c.R;
         const Zb = st.abs ? c.Z : R + c.Z;
-        if (Zb > R) { alarm('固定サイクルの Z点 が R点 より上にあります'); return; }
+        if (Zb > R) { alarm(tl('固定サイクルの Z点 が R点 より上にあります')); return; }
         const at = (z) => ({ x, y, z });
         moveW({ x, y, z: p0.z }, true);   // 位置決め
         moveW(at(R), true);               // R点へ早送り
         if (code === 83 || code === 73) {
           const q = c.Q;
-          if (!(q > 0)) { alarm(`PS0045 G${code} には切込み量 Q が必要です`); return; }
+          if (!(q > 0)) { alarm(tl('PS0045 G{0} には切込み量 Q が必要です', code)); return; }
           let d = R;
           while (d > Zb + 1e-9) {
             const nd = Math.max(d - q, Zb);
@@ -513,7 +513,7 @@
           }
           moveW(at(R), true);
         } else if (code === 84) {
-          if (st.spin !== 1) warn('G84 タッピングは主軸正転（M03）で指令してください');
+          if (st.spin !== 1) warn(tl('G84 タッピングは主軸正転（M03）で指令してください'));
           moveW(at(Zb), false);
           if (c.P) act({ type: 'dwell', t: c.P });
           act({ type: 'spindle', dir: -(st.spin || 1), S: st.S });
@@ -524,7 +524,7 @@
           if (code === 89 && c.P) act({ type: 'dwell', t: c.P });
           moveW(at(R), false);
         } else if (code === 86 || code === 76 || code === 87 || code === 88) {
-          if (code !== 86) warnOnce('bore' + code, `G${code} は G86（送りで切削→主軸停止→早送りで戻る）として扱います`);
+          if (code !== 86) warnOnce('bore' + code, tl('G{0} は G86（送りで切削→主軸停止→早送りで戻る）として扱います', code));
           moveW(at(Zb), false);
           act({ type: 'spindle', dir: 0, S: st.S });
           moveW(at(R), true);
@@ -561,38 +561,38 @@
           case 98: case 99: st.retract = g; break;
           case 65: nonModal = 65; break;
           case 15: case 50: case 64: case 69: break; // 取消し系（何もしない）
-          default: alarm(`PS0010 G${g} は使えない G コードです`);
+          default: alarm(tl('PS0010 G{0} は使えない G コードです', g));
         }
       }
       if (gs.includes(43) || gs.includes(44)) {
-        if (w.H === undefined) warn(`G${st.len} に H 番号がありません（H${st.H} のまま）`);
+        if (w.H === undefined) warn(tl('G{0} に H 番号がありません（H{1} のまま）', st.len, st.H));
         else {
           const h = Math.round(w.H);
-          if (h < 0 || h > 99) alarm(`PS0030 補正番号 H${h} が範囲外です（0〜99）`);
+          if (h < 0 || h > 99) alarm(tl('PS0030 補正番号 H{0} が範囲外です（0〜99）', h));
           else st.H = h;
         }
-        if (st.tool && st.H !== st.tool) warn(`G43 の H${st.H} が主軸の工具 T${st.tool} と違います（H${st.H} の工具長で補正します）`);
-        else if (st.H && !(Hof(st.H) > 0)) warn(`H${st.H} の工具長補正量が 0 です（補正画面を確認）`);
+        if (st.tool && st.H !== st.tool) warn(tl('G43 の H{0} が主軸の工具 T{1} と違います（H{2} の工具長で補正します）', st.H, st.tool, st.H));
+        else if (st.H && !(Hof(st.H) > 0)) warn(tl('H{0} の工具長補正量が 0 です（補正画面を確認）', st.H));
       } else if (w.H !== undefined && st.len) {
         st.H = Math.round(w.H);
       }
       if (w.D !== undefined) {
         const d = Math.round(w.D);
-        if (d < 0 || d > 99) alarm(`PS0030 補正番号 D${d} が範囲外です（0〜99）`);
+        if (d < 0 || d > 99) alarm(tl('PS0030 補正番号 D{0} が範囲外です（0〜99）', d));
         else st.D = d;
       }
       if (blockAlarm) { steps.push(step); ended = true; break; }
 
       // ---- G65 マクロ呼び出し（P 番号、L 回数、ほかは引数）----
       if (nonModal === 65) {
-        if (w.P === undefined) { alarm('G65 に呼び出すプログラム番号 P がありません'); steps.push(step); ended = true; break; }
+        if (w.P === undefined) { alarm(tl('G65 に呼び出すプログラム番号 P がありません')); steps.push(step); ended = true; break; }
         const num = Math.round(w.P), rep_ = w.L !== undefined ? Math.round(w.L) : 1;
-        if (progAt[num] === undefined) { alarm(`PS0078 プログラム O${String(num).padStart(4, '0')} が見つかりません`); steps.push(step); ended = true; break; }
-        if (stack.length >= 10) { alarm('PS0077 マクロ・サブプログラムの呼び出しが多すぎます（10 重まで）'); steps.push(step); ended = true; break; }
+        if (progAt[num] === undefined) { alarm(tl('PS0078 プログラム O{0} が見つかりません', String(num).padStart(4, '0'))); steps.push(step); ended = true; break; }
+        if (stack.length >= 10) { alarm(tl('PS0077 マクロ・サブプログラムの呼び出しが多すぎます（10 重まで）')); steps.push(step); ended = true; break; }
         const args = new Array(34);
         for (const wd of words) {
           if (wd.L === 'G' || wd.L === 'P' || wd.L === 'L' || wd.L === 'N' || wd.L === 'O') continue;
-          if (ARG[wd.L] === undefined) { warn(`G65 の引数 ${wd.L} は使えません`); continue; }
+          if (ARG[wd.L] === undefined) { warn(tl('G65 の引数 {0} は使えません', wd.L)); continue; }
           args[ARG[wd.L]] = wd.v;
         }
         step.snap = snapshot(); step.off = offNow(); step.modal = steps.length ? steps[steps.length - 1].modal : ''; step.F = st.feed; step.S = st.S;
@@ -615,7 +615,7 @@
       }
       if (w.T !== undefined) {
         st.next = Math.round(w.T);
-        if (st.next && !tools[st.next]) warn(`T${st.next} は工具表（マガジン）にありません`);
+        if (st.next && !tools[st.next]) warn(tl('T{0} は工具表（マガジン）にありません', st.next));
         else act({ type: 'tsel', tool: st.next });
       }
 
@@ -625,26 +625,26 @@
         switch (m) {
           case 3: case 4:
             st.spin = m === 3 ? 1 : -1;
-            if (!(st.S > 0)) warn('主軸回転数 S が指令されていません');
+            if (!(st.S > 0)) warn(tl('主軸回転数 S が指令されていません'));
             act({ type: 'spindle', dir: st.spin, S: st.S });
             break;
           case 6: toolChange(); break;
           case 7: case 8: st.cool = true; act({ type: 'coolant', on: true }); break;
           case 19: act({ type: 'orient' }); break;
           case 98: {
-            if (w.P === undefined) { alarm('M98 に呼び出すプログラム番号 P がありません'); break; }
+            if (w.P === undefined) { alarm(tl('M98 に呼び出すプログラム番号 P がありません')); break; }
             // P の書き方: P1000 L3（3回）または P31000（上4桁=回数、下4桁=番号）
             const praw = Math.round(w.P);
             let num = praw, rep = w.L !== undefined ? Math.round(w.L) : 1;
             if (w.L === undefined && praw > 9999) { num = praw % 10000; rep = Math.floor(praw / 10000); }
-            if (progAt[num] === undefined) { alarm(`PS0078 プログラム O${String(num).padStart(4, '0')} が見つかりません`); break; }
-            if (stack.length >= 10) { alarm('PS0077 サブプログラムの呼び出しが多すぎます（10 重まで）'); break; }
+            if (progAt[num] === undefined) { alarm(tl('PS0078 プログラム O{0} が見つかりません', String(num).padStart(4, '0'))); break; }
+            if (stack.length >= 10) { alarm(tl('PS0077 サブプログラムの呼び出しが多すぎます（10 重まで）')); break; }
             if (rep > 0) callSub = { num, rep };
             break;
           }
           case 99: ret = true; break;
           case 0: case 1: case 2: case 5: case 9: case 30: break; // 移動後に処理
-          default: warn(`M${m} は未対応のため無視します`);
+          default: warn(tl('M{0} は未対応のため無視します', m));
         }
       }
       if (blockAlarm) { steps.push(step); ended = true; break; }
@@ -652,8 +652,8 @@
       // ---- 工具径補正の切り替え ----
       if (compThis === 40) st.comp = 40;
       else if (compThis) {
-        if (st.plane !== 17) { alarm('工具径補正（G41/G42）は G17（XY 平面）で使ってください'); steps.push(step); ended = true; break; }
-        if (!(Dof(st.D) > 0)) warn(`G${compThis} の D${st.D} の補正量が 0 です（補正画面を確認）`);
+        if (st.plane !== 17) { alarm(tl('工具径補正（G41/G42）は G17（XY 平面）で使ってください')); steps.push(step); ended = true; break; }
+        if (!(Dof(st.D) > 0)) warn(tl('G{0} の D{1} の補正量が 0 です（補正画面を確認）', compThis, st.D));
         st.comp = compThis;
       }
 
@@ -668,15 +668,15 @@
       } else if (nonModal === 28) {
         const p0 = wpos(), mid = cp(p0);
         const axes = ['X', 'Y', 'Z'].filter((L) => w[L] !== undefined);
-        if (!axes.length) warn('G28 に軸の指令がありません');
+        if (!axes.length) warn(tl('G28 に軸の指令がありません'));
         for (const L of axes) mid[L.toLowerCase()] = axis(L, p0[L.toLowerCase()]);
-        if (st.comp !== 40) warnOnce('g28comp', '工具径補正中の G28 です。補正を取り消してから使ってください');
+        if (st.comp !== 40) warnOnce('g28comp', tl('工具径補正中の G28 です。補正を取り消してから使ってください'));
         moveW(mid, true);                                  // 中間点
         const tgt = cp(mpos);
         for (const L of axes) tgt[L.toLowerCase()] = 0;    // 機械原点（リファレンス点）
         moveM(tgt);
       } else if (nonModal === 53) {
-        if (!st.abs) warn('G53 は G90（絶対指令）で使ってください');
+        if (!st.abs) warn(tl('G53 は G90（絶対指令）で使ってください'));
         const tgt = cp(mpos);
         for (const L of ['X', 'Y', 'Z']) if (w[L] !== undefined) tgt[L.toLowerCase()] = w[L] * st.scale;
         moveM(tgt);
@@ -700,7 +700,7 @@
             const P = PLANES[st.plane];
             const geo = { arc: true, plane: st.plane, ca: r.ca, cb: r.cb, cw, full: r.full, R: r.r };
             if (st.plane === 17) Object.assign(geo, { kind: 'arc', c: { x: r.ca, y: r.cb } });
-            else if (st.comp !== 40) { alarm('工具径補正中は G17 以外の円弧を使えません'); }
+            else if (st.comp !== 40) { alarm(tl('工具径補正中は G17 以外の円弧を使えません')); }
             if (!blockAlarm) moveW(to, false, geo);
             void P;
           }
@@ -715,7 +715,7 @@
         else if (m === 9) { st.cool = false; act({ type: 'coolant', on: false }); }
         else if (m === 0 || m === 1) act({ type: 'stop', optional: m === 1 });
         else if (m === 2 || m === 30) {
-          if (!inMain()) warn(`M${m} がサブプログラムの中にあります`);
+          if (!inMain()) warn(tl('M{0} がサブプログラムの中にあります', m));
           act({ type: 'end', code: m }); ended = true;
         }
       }
@@ -741,7 +741,7 @@
         pc = s0;
       } else if (ret) {
         if (inMain()) {
-          if (!opts.mdi) warn('メインプログラムの M99 です（先頭に戻る繰り返しはしません。プログラム終了として扱います）');
+          if (!opts.mdi) warn(tl('メインプログラムの M99 です（先頭に戻る繰り返しはしません。プログラム終了として扱います）'));
           act({ type: 'end', code: 99 }); ended = true;
         } else {
           const fr = stack[stack.length - 1];
@@ -751,7 +751,7 @@
         }
       }
     }
-    if (!ended && !opts.mdi && steps.length) warnings.push({ line: steps[steps.length - 1].line, msg: 'プログラム終了（M30）がありません' });
+    if (!ended && !opts.mdi && steps.length) warnings.push({ line: steps[steps.length - 1].line, msg: tl('プログラム終了（M30）がありません') });
 
     function snapshot() {
       return {
@@ -808,7 +808,7 @@
       if (!side) {
         if (compPrev !== 40 && cur) {
           // キャンセル：補正位置から指令点へ直線で
-          if (r.arc) { fail(r, 'PS0034 工具径補正の取消し（G40）のブロックに円弧は使えません'); return; }
+          if (r.arc) { fail(r, tl('PS0034 工具径補正の取消し（G40）のブロックに円弧は使えません')); return; }
           r.act.pts = [add(r.b, r.off)];
           cur = null;
         } else plain(r);
@@ -825,7 +825,7 @@
       }
       if (rad <= 0) { plain(r); cur = { x: r.b.x, y: r.b.y }; compPrev = r.comp; continue; }
       const startup = compPrev === 40 || !cur;
-      if (startup && r.arc) { fail(r, 'PS0034 工具径補正のスタートアップ（G41/G42 の最初の移動）に円弧は使えません'); return; }
+      if (startup && r.arc) { fail(r, tl('PS0034 工具径補正のスタートアップ（G41/G42 の最初の移動）に円弧は使えません')); return; }
       const nx = nextXY(i);
       // この区間の終点（次の区間とのつなぎ）
       let endPt, nextStartPts = null;
@@ -848,7 +848,7 @@
       // 補正中の区間：始点は cur（前のつなぎで決まっている）
       const sp = r._start || cur;
       const prim = offPrim(r, side, rad);
-      if (prim.kind === 'circle' && prim.R <= 1e-6) { fail(r, 'PS0041 工具径補正で干渉（円弧の半径が工具半径より小さい）'); return; }
+      if (prim.kind === 'circle' && prim.R <= 1e-6) { fail(r, tl('PS0041 工具径補正で干渉（円弧の半径が工具半径より小さい）')); return; }
       if (nx && nx.seg) {
         const g = nx.seg, tk = tanAt(r, true), tn = tanAt(g, false);
         const cross = tk.x * tn.y - tk.y * tn.x, dot = tk.x * tn.x + tk.y * tn.y;
@@ -857,7 +857,7 @@
         else if (side * cross > 1e-9 && dot > -0.9999) {
           // 内側のかど：補正後の 2 つの形の交点
           const P = r.b, cand = intersect(prim, offPrim(g, side, rad));
-          if (!cand.length) { fail(r, 'PS0033 工具径補正の交点が求まりません'); return; }
+          if (!cand.length) { fail(r, tl('PS0033 工具径補正の交点が求まりません')); return; }
           cand.sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y));
           endPt = cand[0]; g._start = endPt;
         } else {
@@ -878,14 +878,14 @@
       if (prim.kind === 'line') {
         // 干渉チェック：補正後の向きが逆になったら削り込み
         const dx = endPt.x - sp.x, dy = endPt.y - sp.y, t = tanAt(r, false);
-        if (dx * t.x + dy * t.y < -1e-4) { fail(r, 'PS0041 工具径補正で干渉（補正すると経路が逆向きになり、削り込みます）'); return; }
+        if (dx * t.x + dy * t.y < -1e-4) { fail(r, tl('PS0041 工具径補正で干渉（補正すると経路が逆向きになり、削り込みます）')); return; }
         pts.push(add({ x: endPt.x, y: endPt.y, z: r.b.z }, r.off));
       } else {
         const res = arcPts({ x: sp.x, y: sp.y, z: r.a.z }, { x: endPt.x, y: endPt.y, z: r.b.z }, r.c.x, r.c.y, r.cw, 17,
           r.full && Math.hypot(sp.x - endPt.x, sp.y - endPt.y) < 1e-6);
         // 元の円弧より大きく回ったら干渉（内側のかどで逆向きに切られた）
         const orig = arcPts(r.a, r.b, r.ca, r.cb, r.cw, 17, r.full).sweep;
-        if (Math.abs(res.sweep) > Math.abs(orig) + 0.2 && !r.full) { fail(r, 'PS0041 工具径補正で干渉（円弧が短すぎて補正できません）'); return; }
+        if (Math.abs(res.sweep) > Math.abs(orig) + 0.2 && !r.full) { fail(r, tl('PS0041 工具径補正で干渉（円弧が短すぎて補正できません）')); return; }
         for (const q of res.pts) pts.push(add(q, r.off));
       }
       r.act.pts = pts;

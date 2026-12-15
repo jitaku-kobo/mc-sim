@@ -240,7 +240,7 @@
   </section>
 </main>
 
-<div id="helpDlg" class="modal" hidden>
+<div id="helpDlg" class="modal" hidden data-i18n-html>
   <div class="modal-box">
     <button class="modal-close" id="helpClose" title="閉じる">×</button>
     <h2>使い方</h2>
@@ -338,6 +338,9 @@
   </div>
 </div>
 
+<!-- 言語切替：辞書 → 置き換え（3D の読み込みより先に） -->
+<script src="js/lang.js"></script>
+<script src="js/i18n.js"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -352,7 +355,7 @@ const files = ['js/samples.js', 'js/gcode.js', 'js/stock.js', 'js/machine.js', '
   const s = document.createElement('script');
   s.src = files[i];
   s.onload = () => next(i + 1);
-  s.onerror = () => { document.getElementById('loading').textContent = files[i] + ' を読み込めませんでした'; };
+  s.onerror = () => { document.getElementById('loading').textContent = tl('{0} を読み込めませんでした', files[i]); };
   document.body.appendChild(s);
 })(0);
 </script>

@@ -322,3 +322,9 @@ body[data-state=run] .viewport { box-shadow: inset 0 0 0 2px #1f8f4c; }
 .prog-head { justify-content: flex-start; gap: 4px; }
 #progSel { flex: 1; min-width: 0; font-family: var(--mono); color: #ffe680; font-weight: 600; padding: 3px 4px; }
 .prog-info { font-size: 11px; padding: 0 10px 6px; }
+
+/* ---- 言語切替（上の帯の右端：地球儀マーク＋各言語の名前） ---- */
+.lang-seg { align-items: center; margin-left: 6px; }
+.lang-seg .lang-ico { color: #9fb3c8; margin-right: 6px; flex: none; }
+.lang-seg button { flex: none; padding: 4px 9px; }
+.lang-seg button:nth-child(2) { border-radius: 6px 0 0 6px; }

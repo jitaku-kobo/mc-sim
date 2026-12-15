@@ -14,8 +14,8 @@
   const LH = 20, PAD = 6;            // エディタの行高さ・上余白
   const AX = ['x', 'y', 'z'];
   const TYPE_LABEL = {
-    flat: 'フラットエンドミル', ball: 'ボールエンドミル', drill: 'ドリル(118°)', spot: 'センタードリル(90°)',
-    face: 'フェイスミル', tap: 'タップ',
+    flat: tl('フラットエンドミル'), ball: tl('ボールエンドミル'), drill: tl('ドリル(118°)'), spot: tl('センタードリル(90°)'),
+    face: tl('フェイスミル'), tap: tl('タップ'),
   };
   const DEFAULT_TOOLS = [
     { t: 1, type: 'flat', dia: 10, len: 50 },
@@ -130,7 +130,7 @@
     ofs.wcs[54] = { x: +S0.x.toFixed(3), y: +S0.y.toFixed(3), z: +S0.z.toFixed(3) };
     saveOfs();
     renderWcs();
-    if (msg) addMsg('info', `G54 を素材の左手前・上面に合わせました（X${S0.x.toFixed(3)} Y${S0.y.toFixed(3)} Z${S0.z.toFixed(3)}）`);
+    if (msg) addMsg('info', tl('G54 を素材の左手前・上面に合わせました（X{0} Y{1} Z{2}）', S0.x.toFixed(3), S0.y.toFixed(3), S0.z.toFixed(3)));
   }
 
   // ---- 工具経路（素材の座標＝左手前上面が原点、Z 上） ----
@@ -199,7 +199,7 @@
     for (const a of preview.alarms) if (a.line < mainLines) marks.set(a.line, 'alarm');
     renderGutter();
     showParseMsgs();
-    $('progInfo').textContent = `${preview.steps.length} ブロック ・ 予測 ${fmtTime(est.t)} ・ 切削 ${(est.cutLen / 1000).toFixed(2)} m`;
+    $('progInfo').textContent = tl('{0} ブロック ・ 予測 {1} ・ 切削 {2} m', preview.steps.length, fmtTime(est.t), (est.cutLen / 1000).toFixed(2));
   }
 
   // ================= アラーム・状態 =================
@@ -216,7 +216,7 @@
     if (sim.run === 'run') sim.run = 'hold';
     setRun(sim.run);
     const ln = sim.src === 'MEM' ? curLine() : -1;
-    addMsg('alarm', 'アラーム: ' + msg, ln);
+    addMsg('alarm', tl('アラーム: ') + msg, ln);
     sim.alarmHist.unshift({ t: new Date(), msg });
     if (sim.alarmHist.length > 30) sim.alarmHist.pop();
     const b = $('alarmBanner');
@@ -235,9 +235,9 @@
     if (wasMem && code !== undefined) {
       sim.parts++;
       sim.modal = { ...DEFAULT_MODAL };
-      addMsg('ok', `プログラム終了（M${code}）　サイクルタイム ${fmtTime(sim.time)}　除去体積 ${(sim.removed / 1000).toFixed(1)} cm³`);
-    } else if (wasMem) addMsg('warn', 'プログラムの最後に到達しました（M30 がありません）');
-    else addMsg('info', 'MDI の実行が終わりました');
+      addMsg('ok', tl('プログラム終了（M{0}）　サイクルタイム {1}　除去体積 {2} cm³', code, fmtTime(sim.time), (sim.removed / 1000).toFixed(1)));
+    } else if (wasMem) addMsg('warn', tl('プログラムの最後に到達しました（M30 がありません）'));
+    else addMsg('info', tl('MDI の実行が終わりました'));
     compilePreview();
   }
 
@@ -265,7 +265,7 @@
   }
   function execToolChange(a, budget) {
     if (!sim.as) {
-      if (!toolOf(a.tool) && a.tool) { raise(`工具交換できません: T${a.tool} がマガジンにありません`); return 0; }
+      if (!toolOf(a.tool) && a.tool) { raise(tl('工具交換できません: T{0} がマガジンにありません', a.tool)); return 0; }
       sim.as = { left: ATC_T + ORIENT_T, T: ATC_T + ORIENT_T, tc: true };
     }
     const use = Math.min(budget, sim.as.left);
@@ -273,7 +273,7 @@
     sim.time += use;
     if (sim.as.left <= 1e-9) {
       sim.tool = a.tool;
-      addMsg('info', '工具交換: ' + toolName(a.tool), curLine());
+      addMsg('info', tl('工具交換: ') + toolName(a.tool), curLine());
       nextAct();
     }
     return budget - use;
@@ -306,7 +306,7 @@
     const rate = Math.min(20000, (a.feed * ovr.feed) / 100);
     sim.feedNow = rate;
     if (rate <= 0) {
-      if (a.feed <= 0) raise('PS0011 送り速度が 0 です');
+      if (a.feed <= 0) raise(tl('PS0011 送り速度が 0 です'));
       return 0; // 送りオーバライド 0% → 止まったまま
     }
     const v = rate / 60;
@@ -336,7 +336,7 @@
       case 'toolchange': return execToolChange(a, budget);
       case 'spindle': {
         if (!sim.as) {
-          if (a.dir && sim.door > 0.05) { raise('EX1001 扉が開いているため主軸を回せません'); return 0; }
+          if (a.dir && sim.door > 0.05) { raise(tl('EX1001 扉が開いているため主軸を回せません')); return 0; }
           sim.spin = a.dir; sim.S = a.S;
           const tgt = a.dir * a.S * ovr.spindle / 100;
           const T = Math.abs(tgt - sim.sAct) / SPN_ACC;            // 主軸速度到達まで待つ
@@ -355,7 +355,7 @@
         nextAct();
         if (!a.optional || ovr.opt) {
           setRun('stop');
-          addMsg('info', a.msg ? `メッセージ（#3006）: ${a.msg} — サイクルスタートで再開` : a.optional ? 'オプショナルストップ（M01）— サイクルスタートで再開' : 'プログラムストップ（M00）— サイクルスタートで再開', curLine());
+          addMsg('info', a.msg ? tl('メッセージ（#3006）: {0} — サイクルスタートで再開', a.msg) : a.optional ? tl('オプショナルストップ（M01）— サイクルスタートで再開') : tl('プログラムストップ（M00）— サイクルスタートで再開'), curLine());
           return 0;
         }
         return budget;
@@ -390,7 +390,7 @@
         const t = { ...q }; t[a] = plus ? hi2 : lo2;
         moveTo(t, rapid);
         const code = soft ? (plus ? 'OT0500' : 'OT0501') : (plus ? 'OT0506' : 'OT0507');
-        raise(`${code} ${plus ? '+' : '-'}${a.toUpperCase()} ${soft ? 'オーバトラベル（ソフト）' : 'オーバトラベル（ハード）'}`);
+        raise(`${code} ${plus ? '+' : '-'}${a.toUpperCase()} ${soft ? tl('オーバトラベル（ソフト）') : tl('オーバトラベル（ハード）')}`);
         return false;
       }
     }
@@ -421,14 +421,14 @@
         if (tool) {
           const rr = stock.cut(c.x, c.y, c.z, cutTool);
           if (rr > 0) { rem += rr; if (Math.hypot(q.x - p.x, q.y - p.y) > 1e-6) side += rr; }
-          if (c.z + tool.len < 0 && stock.maxHeightIn(c.x, c.y, hr) > c.z + tool.len) return stop('ホルダが材料に衝突しました（工具の突出しが足りません）');
-          if (c.z < jawZ && hitJaw(c.x, c.y, r)) return stop('工具がバイスの口金に衝突しました');
-          if (c.z + tool.len < jawZ && hitJaw(c.x, c.y, hr)) return stop('ホルダがバイスの口金に衝突しました');
-          if (c.z < floorZ && circRect(c.x, c.y, r, sx / 2 - SI.jw - 20, sx / 2 + SI.jw + 20, SI.by0 - SI.y0, SI.by1 - SI.y0)) return stop('工具がバイスの本体に衝突しました');
-          if (c.z < tableZ && circRect(c.x, c.y, r, sx / 2 - SPEC.table.w / 2, sx / 2 + SPEC.table.w / 2, sy / 2 - SPEC.table.d / 2, sy / 2 + SPEC.table.d / 2)) return stop('工具がテーブルに衝突しました');
+          if (c.z + tool.len < 0 && stock.maxHeightIn(c.x, c.y, hr) > c.z + tool.len) return stop(tl('ホルダが材料に衝突しました（工具の突出しが足りません）'));
+          if (c.z < jawZ && hitJaw(c.x, c.y, r)) return stop(tl('工具がバイスの口金に衝突しました'));
+          if (c.z + tool.len < jawZ && hitJaw(c.x, c.y, hr)) return stop(tl('ホルダがバイスの口金に衝突しました'));
+          if (c.z < floorZ && circRect(c.x, c.y, r, sx / 2 - SI.jw - 20, sx / 2 + SI.jw + 20, SI.by0 - SI.y0, SI.by1 - SI.y0)) return stop(tl('工具がバイスの本体に衝突しました'));
+          if (c.z < tableZ && circRect(c.x, c.y, r, sx / 2 - SPEC.table.w / 2, sx / 2 + SPEC.table.w / 2, sy / 2 - SPEC.table.d / 2, sy / 2 + SPEC.table.d / 2)) return stop(tl('工具がテーブルに衝突しました'));
         } else {
-          if (stock.maxHeightIn(c.x, c.y, 70) > c.z) return stop('工具の付いていない主軸が材料に衝突しました（T□ M06 を確認）');
-          if (c.z < jawZ && hitJaw(c.x, c.y, 90)) return stop('主軸がバイスの口金に衝突しました');
+          if (stock.maxHeightIn(c.x, c.y, 70) > c.z) return stop(tl('工具の付いていない主軸が材料に衝突しました（T□ M06 を確認）'));
+          if (c.z < jawZ && hitJaw(c.x, c.y, 90)) return stop(tl('主軸がバイスの口金に衝突しました'));
         }
       }
       sim.removed += rem;
@@ -436,10 +436,10 @@
       if (rem > 0.01) {
         sim.lastCut = performance.now();
         const at = { ...q };
-        if (rapid) { sim.pos = at; raise('SIM 早送り（G00）のまま材料に切り込みました', { stopSpindle: true }); return false; }
-        if (Math.abs(sim.sAct) < 1) { sim.pos = at; raise('SIM 主軸が止まったまま材料に切り込みました（M03 を確認）', { stopSpindle: true }); return false; }
-        if (sim.sAct < 0 && tool.type !== 'tap') { sim.pos = at; raise('SIM 主軸逆転（M04）のまま削りました（右刃の工具です）', { stopSpindle: true }); return false; }
-        if ((tool.type === 'drill' || tool.type === 'tap') && side > 0.5) { sim.pos = at; raise('SIM ドリル・タップで横方向に削りました（工具折損）', { stopSpindle: true }); return false; }
+        if (rapid) { sim.pos = at; raise(tl('SIM 早送り（G00）のまま材料に切り込みました'), { stopSpindle: true }); return false; }
+        if (Math.abs(sim.sAct) < 1) { sim.pos = at; raise(tl('SIM 主軸が止まったまま材料に切り込みました（M03 を確認）'), { stopSpindle: true }); return false; }
+        if (sim.sAct < 0 && tool.type !== 'tap') { sim.pos = at; raise(tl('SIM 主軸逆転（M04）のまま削りました（右刃の工具です）'), { stopSpindle: true }); return false; }
+        if ((tool.type === 'drill' || tool.type === 'tap') && side > 0.5) { sim.pos = at; raise(tl('SIM ドリル・タップで横方向に削りました（工具折損）'), { stopSpindle: true }); return false; }
       }
     }
     sim.pos = { ...q };
@@ -461,8 +461,8 @@
       if (!moveTo(q, true)) return;
       if (Math.abs(sim.pos[a]) < 1e-4) {
         sim.pos[a] = 0; sim.ref[a] = true; sim.refMove = null;
-        addMsg('ok', `${a.toUpperCase()} 軸 原点復帰 完了`);
-        if (refAll()) { addMsg('ok', '全軸の原点復帰が終わりました'); compilePreview(); }
+        addMsg('ok', tl('{0} 軸 原点復帰 完了', a.toUpperCase()));
+        if (refAll()) { addMsg('ok', tl('全軸の原点復帰が終わりました')); compilePreview(); }
       }
       return;
     }
@@ -486,29 +486,29 @@
 
   // ================= 操作 =================
   function cycleStart() {
-    if (sim.emg) { addMsg('warn', '非常停止中です'); return; }
-    if (sim.alarm) { addMsg('warn', 'アラーム中です。原因を直して［RESET］を押してください'); return; }
+    if (sim.emg) { addMsg('warn', tl('非常停止中です')); return; }
+    if (sim.alarm) { addMsg('warn', tl('アラーム中です。原因を直して［RESET］を押してください')); return; }
     if (sim.run === 'run') return;
-    if (sim.mode !== 'MEM' && sim.mode !== 'MDI') { addMsg('warn', 'サイクルスタートはモード［メモリ］か［MDI］で押します'); return; }
-    if (sim.door > 0.05 || sim.doorTarget > 0) { raise('EX1001 扉が開いています（扉を閉めてからサイクルスタート）'); return; }
+    if (sim.mode !== 'MEM' && sim.mode !== 'MDI') { addMsg('warn', tl('サイクルスタートはモード［メモリ］か［MDI］で押します')); return; }
+    if (sim.door > 0.05 || sim.doorTarget > 0) { raise(tl('EX1001 扉が開いています（扉を閉めてからサイクルスタート）')); return; }
     if (sim.run === 'hold' || sim.run === 'stop') {
       if (sim.as && sim.curStep && sim.curStep.actions[sim.ai] && sim.curStep.actions[sim.ai].rapid) sim.as = null;   // 手動で動かした後も正しく再開
       setRun('run');
       return;
     }
-    if (!refAll()) { raise('PS0224 原点復帰が完了していません（モード［原点復帰］で +Z → +X → +Y）'); return; }
+    if (!refAll()) { raise(tl('PS0224 原点復帰が完了していません（モード［原点復帰］で +Z → +X → +Y）')); return; }
     const mdi = sim.mode === 'MDI';
     const src = mdi ? $('mdi').value + '\n' + libSrc(null) : buildSrc();
-    if (!src.trim()) { addMsg('warn', mdi ? 'MDI に入力がありません' : 'プログラムが空です'); return; }
+    if (!src.trim()) { addMsg('warn', mdi ? tl('MDI に入力がありません') : tl('プログラムが空です')); return; }
     const o = ncOpts(mdi);
     sim.prog = NC.interpret(src, o);
     Object.assign(macroVars, o.vars); store.set('mcsim2.vars', macroVars);   // 保持型変数は運転の始めに反映（先読みで計算するため）
     if (!mdi) buildPath(sim.prog, ncOpts(false).start);
-    if (!sim.prog.steps.length) { addMsg('warn', '実行するブロックがありません'); return; }
+    if (!sim.prog.steps.length) { addMsg('warn', tl('実行するブロックがありません')); return; }
     sim.src = mdi ? 'MDI' : 'MEM';
     sim.si = 0; sim.ai = 0; sim.as = null; sim.entered = -1; sim.curStep = null;
     sim.time = 0; sim.removed = 0; sim.done = false;
-    addMsg('info', mdi ? 'MDI 運転開始' : `メモリ運転開始 ${progLabel()}`);
+    addMsg('info', mdi ? tl('MDI 運転開始') : tl('メモリ運転開始 {0}', progLabel()));
     setRun('run');
   }
   function feedHold() { if (sim.run === 'run') { setRun('hold'); } }
@@ -522,14 +522,14 @@
     sim.spin = 0; sim.cool = false;
     sim.curStep = null; sim.si = 0; sim.ai = 0; sim.as = null; sim.entered = -1;
     sim.modal = { ...DEFAULT_MODAL };
-    if (sim.emg) { sim.alarm = 'EMG 非常停止中'; }
+    if (sim.emg) { sim.alarm = tl('EMG 非常停止中'); }
     $('alarmBanner').hidden = !sim.alarm;
     setRun('reset');
     renderAlarms();
     compilePreview();
   }
   function setMode(m) {
-    if (sim.run === 'run' && m !== sim.mode) { setRun('hold'); addMsg('info', 'モードを切り替えたのでフィードホールドしました'); }
+    if (sim.run === 'run' && m !== sim.mode) { setRun('hold'); addMsg('info', tl('モードを切り替えたのでフィードホールドしました')); }
     sim.mode = m;
     sim.jog = null;
     document.querySelectorAll('#modeSel button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
@@ -544,27 +544,27 @@
       sim.spin = 0; sim.cool = false; sim.jog = null; sim.refMove = null; sim.hnd.q = 0;
       if (isAuto()) sim.run = 'reset';
       sim.curStep = null; sim.si = 0; sim.ai = 0; sim.as = null;
-      raise('EMG 非常停止');
+      raise(tl('EMG 非常停止'));
       setRun('reset');
-    } else addMsg('info', '非常停止を解除しました。［RESET］を押してください');
+    } else addMsg('info', tl('非常停止を解除しました。［RESET］を押してください'));
   }
   function door() {
     if (sim.doorTarget === 0) {
-      if (sim.run === 'run' || Math.abs(sim.sAct) > 0.5) { addMsg('warn', '運転中・主軸回転中は扉がロックされています（フィードホールドして主軸を止めると開きます）'); return; }
+      if (sim.run === 'run' || Math.abs(sim.sAct) > 0.5) { addMsg('warn', tl('運転中・主軸回転中は扉がロックされています（フィードホールドして主軸を止めると開きます）')); return; }
       sim.doorTarget = 1;
     } else sim.doorTarget = 0;
   }
   function manualSpindle(dir) {
-    if (isAuto() && sim.run !== 'reset') { addMsg('warn', '自動運転中は手動で主軸を操作できません（RESET してから）'); return; }
-    if (!['JOG', 'HND', 'REF'].includes(sim.mode)) { addMsg('warn', '手動の主軸操作はモード［ジョグ］［ハンドル］で行います'); return; }
-    if (dir && sim.doorTarget > 0) { addMsg('warn', '扉を閉めてください'); return; }
-    if (dir && !sim.tool) { addMsg('warn', '主軸に工具が付いていません'); }
+    if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('自動運転中は手動で主軸を操作できません（RESET してから）')); return; }
+    if (!['JOG', 'HND', 'REF'].includes(sim.mode)) { addMsg('warn', tl('手動の主軸操作はモード［ジョグ］［ハンドル］で行います')); return; }
+    if (dir && sim.doorTarget > 0) { addMsg('warn', tl('扉を閉めてください')); return; }
+    if (dir && !sim.tool) { addMsg('warn', tl('主軸に工具が付いていません')); }
     sim.spin = dir;
     if (dir && !sim.S) sim.S = 500;
   }
   function manualCoolant(on) {
-    if (on && sim.doorTarget > 0) { addMsg('warn', '扉を閉めてください'); return; }
-    if (isAuto() && sim.run !== 'reset') { addMsg('warn', '自動運転中は手動でクーラントを操作できません'); return; }
+    if (on && sim.doorTarget > 0) { addMsg('warn', tl('扉を閉めてください')); return; }
+    if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('自動運転中は手動でクーラントを操作できません')); return; }
     sim.cool = on;
   }
 
@@ -621,7 +621,7 @@
   ta.addEventListener('keydown', (e) => {
     if (e.key === 'Tab' && !ta.readOnly) { e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
   });
-  ta.addEventListener('beforeinput', () => { if (ta.readOnly) addMsgOnce('editro', 'warn', 'モード［編集］で編集できます'); });
+  ta.addEventListener('beforeinput', () => { if (ta.readOnly) addMsgOnce('editro', 'warn', tl('モード［編集］で編集できます')); });
 
   // ================= メッセージ =================
   const msgList = $('msgList');
@@ -631,8 +631,8 @@
     li.dataset.src = src;
     if (line != null && line >= 0) {
       const s = document.createElement('span'); s.className = 'ln';
-      if (line < mainLines) { li.dataset.line = line; s.textContent = line + 1 + '行'; }
-      else { const L = libLine(line); s.textContent = L ? `${L.label} ${L.local + 1}行` : ''; }
+      if (line < mainLines) { li.dataset.line = line; s.textContent = tl('{0}行', line + 1); }
+      else { const L = libLine(line); s.textContent = L ? tl('{0} {1}行', L.label, L.local + 1) : ''; }
       li.appendChild(s);
     }
     const t = document.createElement('span'); t.textContent = text; li.appendChild(t);
@@ -650,9 +650,9 @@
     msgList.querySelectorAll('li[data-src=parse]').forEach((n) => n.remove());
     const all = [...preview.alarms.map((a) => ['alarm', a]), ...preview.warnings.map((w) => ['warn', w])].sort((a, b) => a[1].line - b[1].line);
     const frag = document.createDocumentFragment();
-    if (!all.length) frag.appendChild(msgItem('ok', 'プログラムチェック: 問題は見つかりませんでした', null, 'parse'));
+    if (!all.length) frag.appendChild(msgItem('ok', tl('プログラムチェック: 問題は見つかりませんでした'), null, 'parse'));
     all.slice(0, 60).forEach(([k, m]) => frag.appendChild(msgItem(k, m.msg, m.line, 'parse')));
-    if (all.length > 60) frag.appendChild(msgItem('warn', `ほか ${all.length - 60} 件`, null, 'parse'));
+    if (all.length > 60) frag.appendChild(msgItem('warn', tl('ほか {0} 件', all.length - 60), null, 'parse'));
     msgList.insertBefore(frag, msgList.firstChild);
   }
   msgList.addEventListener('click', (e) => { const li = e.target.closest('li[data-line]'); if (li) jumpToLine(+li.dataset.line); });
@@ -660,7 +660,7 @@
 
   // ================= CNC 画面 =================
   const txt = (id, v) => { const e = $(id); if (e && e.textContent !== v) e.textContent = v; };
-  const toolName = (T) => { const t = toolOf(T); return t ? `T${T} φ${t.dia} ${TYPE_LABEL[t.type]}` : 'なし'; };
+  const toolName = (T) => { const t = toolOf(T); return t ? `T${T} φ${t.dia} ${TYPE_LABEL[t.type]}` : tl('なし'); };
   function curMove() {
     const s = sim.curStep;
     if (!isAuto() || !s || sim.ai >= s.actions.length) return null;
@@ -683,7 +683,7 @@
     txt('iF', moving ? String(Math.round(sim.feedNow)) : '0');
     txt('iS', String(Math.round(Math.abs(sim.sAct))));
     txt('iT', String(sim.tool).padStart(2, '0'));
-    txt('iTn', sim.tool ? toolName(sim.tool).replace(/^T\d+ /, '') : 'なし');
+    txt('iTn', sim.tool ? toolName(sim.tool).replace(/^T\d+ /, '') : tl('なし'));
     txt('iHD', `${m.len ? m.H : 0} / ${m.comp !== 40 ? m.D : 0}`);
     txt('cycTime', fmtTime(sim.time));
     txt('iParts', String(sim.parts));
@@ -702,7 +702,7 @@
     const d = new Date();
     txt('stClock', d.toTimeString().slice(0, 8));
     const s = sim.curStep;
-    txt('curBlock', s && isAuto() ? `${sim.src === 'MEM' ? s.line + 1 + '行:  ' : 'MDI:  '}${s.text}` : '—');
+    txt('curBlock', s && isAuto() ? `${sim.src === 'MEM' ? tl('{0}行:  ', s.line + 1) : 'MDI:  '}${s.text}` : '—');
     txt('scrProg', `${progLabel()}  ${s && isAuto() ? 'N' + String(s.line + 1).padStart(5, '0') : 'N-----'}`);
     // 操作盤のランプ
     $('btnStart').classList.toggle('lit', sim.run === 'run');
@@ -737,7 +737,7 @@
   $('btnMeasure').onclick = () => {
     for (const t of tools) { ofs.H[t.t] = SPEC.HOLDER_L + t.len; ofs.D[t.t] = t.dia / 2; ofs.Hw[t.t] = 0; ofs.Dw[t.t] = 0; }
     saveOfs(); document.activeElement && document.activeElement.blur(); renderOfs();
-    addMsg('info', '工具表から工具長（H）と工具径（D）を測り直しました（摩耗は 0）');
+    addMsg('info', tl('工具表から工具長（H）と工具径（D）を測り直しました（摩耗は 0）'));
     if (!isAuto()) compilePreview();
   };
   // ---- ワーク座標画面 ----
@@ -764,9 +764,9 @@
   // ---- アラーム画面 ----
   function renderAlarms() {
     const ul = $('almList');
-    const cur = sim.alarm ? `<li class="now">${esc(sim.alarm)}</li>` : '<li class="none">アラームはありません</li>';
+    const cur = sim.alarm ? `<li class="now">${esc(sim.alarm)}</li>` : tl('<li class="none">アラームはありません</li>');
     const hist = sim.alarmHist.map((h) => `<li><span>${h.t.toTimeString().slice(0, 8)}</span>${esc(h.msg)}</li>`).join('');
-    ul.innerHTML = cur + (hist ? '<li class="sep">履歴</li>' + hist : '');
+    ul.innerHTML = cur + (hist ? tl('<li class="sep">履歴</li>') + hist : '');
   }
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   // ---- マガジン画面 ----
@@ -776,13 +776,13 @@
     const key = c.join(',') + '|' + sim.tool;
     if (key === magKey) return;
     magKey = key;
-    const rows = [`<tr class="spn"><th>主軸</th><td>T${sim.tool || '-'}</td>${toolCells(sim.tool)}</tr>`];
+    const rows = [tl('<tr class="spn"><th>主軸</th><td>T{0}</td>{1}</tr>', sim.tool || '-', toolCells(sim.tool))];
     c.forEach((T, k) => rows.push(`<tr><th>${k + 1}</th><td>${T ? 'T' + T : '—'}</td>${toolCells(T)}</tr>`));
     $('magBody').innerHTML = rows.join('');
   }
   const toolCells = (T) => { const t = toolOf(T); return t ? `<td>${TYPE_LABEL[t.type]}</td><td>φ${t.dia}</td><td>${t.len}</td>` : '<td></td><td></td><td></td>'; };
   // ---- ソフトキー ----
-  const SCR_TITLE = { scrPos: '位置（総合）', scrOfs: 'オフセット（工具補正）', scrWcs: 'ワーク座標系設定', scrMag: '工具マガジン', scrAlm: 'アラームメッセージ' };
+  const SCR_TITLE = { scrPos: tl('位置（総合）'), scrOfs: tl('オフセット（工具補正）'), scrWcs: tl('ワーク座標系設定'), scrMag: tl('工具マガジン'), scrAlm: tl('アラームメッセージ') };
   document.querySelectorAll('.softkeys button').forEach((b) => {
     b.onclick = () => {
       document.querySelectorAll('.softkeys button').forEach((x) => x.classList.toggle('on', x === b));
@@ -794,13 +794,13 @@
       if (b.dataset.scr === 'scrMag') { magKey = ''; renderMag(); }
     };
   });
-  $('btnOrigin').onclick = () => { sim.rel = { ...sim.pos }; addMsg('info', '相対座標を 0 にしました'); };
+  $('btnOrigin').onclick = () => { sim.rel = { ...sim.pos }; addMsg('info', tl('相対座標を 0 にしました')); };
 
   // ================= 機械操作盤 =================
   document.querySelectorAll('#modeSel button').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
   $('btnStart').onclick = cycleStart;
   $('btnHold').onclick = feedHold;
-  $('btnReset').onclick = () => { reset(); addMsg('info', 'リセットしました'); };
+  $('btnReset').onclick = () => { reset(); addMsg('info', tl('リセットしました')); };
   $('btnEmg').onclick = emergency;
   $('btnDoor').onclick = door;
   const tg = (id, key, after) => { const b = $(id); b.onclick = () => { ovr[key] = !ovr[key]; b.classList.toggle('on', ovr[key]); if (after) after(); }; };
@@ -822,15 +822,15 @@
     const axis = b.dataset.jog[0], dir = b.dataset.jog[1] === '+' ? 1 : -1;
     b.addEventListener('pointerdown', (e) => {
       b.setPointerCapture(e.pointerId);
-      if (sim.emg) { addMsg('warn', '非常停止中です'); return; }
-      if (sim.alarm) { addMsgOnce('jogalm', 'warn', 'アラーム中です。［RESET］を押してください'); return; }
+      if (sim.emg) { addMsg('warn', tl('非常停止中です')); return; }
+      if (sim.alarm) { addMsgOnce('jogalm', 'warn', tl('アラーム中です。［RESET］を押してください')); return; }
       if (isAuto() && sim.run !== 'reset' && sim.run === 'run') return;
       if (sim.mode === 'REF') {
-        if (dir < 0) { addMsg('warn', '原点復帰は ＋ 方向のボタンで行います'); return; }
-        if (!sim.ref.z && axis !== 'z') addMsgOnce('refz', 'warn', '先に Z 軸を原点復帰すると安全です');
+        if (dir < 0) { addMsg('warn', tl('原点復帰は ＋ 方向のボタンで行います')); return; }
+        if (!sim.ref.z && axis !== 'z') addMsgOnce('refz', 'warn', tl('先に Z 軸を原点復帰すると安全です'));
         sim.refMove = axis;
       } else if (sim.mode === 'JOG') sim.jog = { axis, dir };
-      else addMsgOnce('jogmode', 'warn', 'ジョグはモード［ジョグ］、原点復帰はモード［原点復帰］で行います');
+      else addMsgOnce('jogmode', 'warn', tl('ジョグはモード［ジョグ］、原点復帰はモード［原点復帰］で行います'));
     });
     const up = () => { if (sim.jog && sim.jog.axis === axis) { sim.jog = null; if (!isAuto()) scheduleCompile(); } };
     b.addEventListener('pointerup', up);
@@ -853,7 +853,7 @@
   }
   let wheelAngle = 0;
   function pulse(n) {
-    if (sim.mode !== 'HND') { addMsgOnce('hnd', 'warn', 'ハンドルはモード［ハンドル］で使います'); return; }
+    if (sim.mode !== 'HND') { addMsgOnce('hnd', 'warn', tl('ハンドルはモード［ハンドル］で使います')); return; }
     if (sim.alarm || sim.emg) return;
     sim.hnd.q += n * sim.hnd.mul * 0.001;
     wheelAngle += n * 3.6;
@@ -907,36 +907,36 @@
       if (t.t === sim.tool) tr.className = 'active';
       const opts = Object.entries(TYPE_LABEL).map(([k, v]) => `<option value="${k}"${k === t.type ? ' selected' : ''}>${v}</option>`).join('');
       tr.innerHTML =
-        `<td><input type="number" min="1" max="99" step="1" value="${t.t}" data-k="t" title="工具番号"></td>` +
+        tl('<td><input type="number" min="1" max="99" step="1" value="{0}" data-k="t" title="工具番号"></td>', t.t) +
         `<td><select data-k="type">${opts}</select></td>` +
-        `<td><input type="number" min="0.5" max="125" step="0.1" value="${t.dia}" data-k="dia" title="工具径 mm"></td>` +
-        `<td><input type="number" min="5" max="250" step="1" value="${t.len}" data-k="len" title="ホルダからの突出し mm"></td>` +
-        '<td><button class="mini del" title="削除">×</button></td>';
+        tl('<td><input type="number" min="0.5" max="125" step="0.1" value="{0}" data-k="dia" title="工具径 mm"></td>', t.dia) +
+        tl('<td><input type="number" min="5" max="250" step="1" value="{0}" data-k="len" title="ホルダからの突出し mm"></td>', t.len) +
+        tl('<td><button class="mini del" title="削除">×</button></td>');
       tr.addEventListener('change', (e) => {
         const k = e.target.dataset.k;
         if (!k) return;
-        if (isAuto() && sim.run !== 'reset') { addMsg('warn', '運転中は工具表を変えられません'); renderToolTable(); return; }
+        if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中は工具表を変えられません')); renderToolTable(); return; }
         const old = { ...t };
         if (k === 'type') t.type = e.target.value;
         else {
           let v = parseFloat(e.target.value);
           if (k === 't') v = Math.round(v);
           if (!(v > 0)) { e.target.value = t[k]; return; }
-          if (k === 't' && tools.some((o) => o !== t && o.t === v)) { addMsg('warn', `T${v} はすでに登録されています`); e.target.value = t.t; return; }
+          if (k === 't' && tools.some((o) => o !== t && o.t === v)) { addMsg('warn', tl('T{0} はすでに登録されています', v)); e.target.value = t.t; return; }
           t[k] = v;
         }
         if (old.t !== t.t && sim.tool === old.t) sim.tool = t.t;
         toolsChanged([t.t]);
       });
       tr.querySelector('.del').onclick = () => {
-        if (t.t === sim.tool) { addMsg('warn', '主軸に付いている工具は削除できません'); return; }
+        if (t.t === sim.tool) { addMsg('warn', tl('主軸に付いている工具は削除できません')); return; }
         tools = tools.filter((o) => o !== t); toolsChanged([]);
       };
       tb.appendChild(tr);
     }
   }
   function toolsChanged(remeasure) {
-    if (tools.length > SPEC.pots + 1) addMsg('warn', `マガジンは ${SPEC.pots} 本（＋主軸 1 本）までです`);
+    if (tools.length > SPEC.pots + 1) addMsg('warn', tl('マガジンは {0} 本（＋主軸 1 本）までです', SPEC.pots));
     store.set('mcsim2.tools', tools);
     indexTools();
     for (const n of remeasure) { const t = toolOf(n); if (t && n < 100) { ofs.H[n] = SPEC.HOLDER_L + t.len; ofs.D[n] = t.dia / 2; } }
@@ -953,9 +953,9 @@
   $('stAutoG54').checked = cfg.autoG54;
   $('stAutoG54').onchange = (e) => { cfg.autoG54 = e.target.checked; saveCfg(); };
   function newWork(msg) {
-    if (isAuto() && sim.run !== 'reset') { addMsg('warn', '運転中はワークを交換できません（RESET してから）'); return false; }
+    if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中はワークを交換できません（RESET してから）')); return false; }
     if (SI && sim.pos.z - toolLen(sim.tool) < SI.top - SPEC.ZH + 30 + (cfg.stock.z - SI.sz)) {   // 刃先がワークの近く（新しい素材の上面＋30mm より下）
-      addMsg('warn', 'ワークを交換するときは、主軸を上へ逃がしてください（ジョグで +Z、または MDI で G91 G28 Z0.）');
+      addMsg('warn', tl('ワークを交換するときは、主軸を上へ逃がしてください（ジョグで +Z、または MDI で G91 G28 Z0.）'));
       return false;
     }
     placeStock();
@@ -968,21 +968,21 @@
     const x = +$('stX').value, y = +$('stY').value, z = +$('stZ').value, grip = +$('stGrip').value;
     let res = +$('stRes').value;
     if (!(x >= 10 && y >= 10 && z >= 5 && x <= 500 && y <= 300 && z <= 200 && grip >= 2 && grip <= 40)) {
-      addMsg('warn', '素材寸法は X 10〜500、Y 10〜300、Z 5〜200 mm、つかみ代は 2〜40 mm で入力してください'); return;
+      addMsg('warn', tl('素材寸法は X 10〜500、Y 10〜300、Z 5〜200 mm、つかみ代は 2〜40 mm で入力してください')); return;
     }
     while ((x / res + 1) * (y / res + 1) > 2.5e6) res *= 2;
-    if (res !== +$('stRes').value) addMsg('warn', `素材が大きいため分解能を ${res} mm にしました`);
+    if (res !== +$('stRes').value) addMsg('warn', tl('素材が大きいため分解能を {0} mm にしました', res));
     Object.assign(cfg.stock, { x, y, z, res, grip }); saveCfg();
-    newWork(`素材を ${x}×${y}×${z} mm（つかみ代 ${grip} mm）にしました`);
+    newWork(tl('素材を {0}×{1}×{2} mm（つかみ代 {3} mm）にしました', x, y, z, grip));
   };
-  $('btnNewWork').onclick = () => newWork('ワークを新品に交換しました');
+  $('btnNewWork').onclick = () => newWork(tl('ワークを新品に交換しました'));
   // ---- 表示 ----
   const bindChk = (id, get, set) => { const el = $(id); el.checked = get(); el.onchange = () => { set(el.checked); saveCfg(); }; };
   // 工具経路の表示：設定のチェックと 3D 画面のボタン（キー P）の両方で切り替える
   const setPath = (v) => {
     cfg.view.path = v; saveCfg(); v3.setPathVisible(v);
     $('vPath').checked = v;
-    const b = $('btnPath'); b.classList.toggle('on', v); b.textContent = v ? '経路 表示' : '経路 なし';
+    const b = $('btnPath'); b.classList.toggle('on', v); b.textContent = v ? tl('経路 表示') : tl('経路 なし');
   };
   $('vPath').onchange = () => setPath($('vPath').checked);
   $('btnPath').onclick = () => setPath(!cfg.view.path);
@@ -998,7 +998,7 @@
   bindChk('vChips', () => cfg.view.chips, (v) => { cfg.view.chips = v; if (!v) v3.clearChips(); });
   $('btnClearChips').onclick = () => v3.clearChips();
   bindChk('pLinRapid', () => cfg.linRapid, (v) => { cfg.linRapid = v; if (!isAuto()) compilePreview(); });
-  bindChk('pNeedRef', () => cfg.needRef, (v) => { cfg.needRef = v; addMsg('info', v ? '次に開いたとき（電源投入）から原点復帰が必要になります' : '次に開いたときから原点復帰なしで運転できます'); });
+  bindChk('pNeedRef', () => cfg.needRef, (v) => { cfg.needRef = v; addMsg('info', v ? tl('次に開いたとき（電源投入）から原点復帰が必要になります') : tl('次に開いたときから原点復帰なしで運転できます')); });
   v3.setPathVisible(cfg.view.path);
   $('views').innerHTML = Object.entries(v3.VIEWS).map(([k, v]) => `<button data-v="${k}">${v.name}</button>`).join('');
   $('views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) v3.setView(b.dataset.v); });
@@ -1040,7 +1040,7 @@
     p.text = ta.value;
     const n = progNum(ta.value);
     if (n !== null && n !== p.o) {
-      if (progs.some((q) => q !== p && q.o === n)) addMsgOnce('dupO', 'warn', `${progLabel(n)} はすでに一覧にあります（番号は ${progLabel(p.o)} のまま）`);
+      if (progs.some((q) => q !== p && q.o === n)) addMsgOnce('dupO', 'warn', tl('{0} はすでに一覧にあります（番号は {1} のまま）', progLabel(n), progLabel(p.o)));
       else { p.o = n; curO = n; }
     }
     saveProgs();
@@ -1052,7 +1052,7 @@
     sel.innerHTML = progs.slice().sort((a, b) => a.o - b.o)
       .map((p) => `<option value="${p.o}"${p.o === curO ? ' selected' : ''}>${progLabel(p.o)}  ${esc(progTitle(p)).slice(0, 26)}</option>`).join('');
   }
-  const busy = () => { if (isAuto() && sim.run !== 'reset') { addMsg('warn', '運転中はプログラムを切り替えられません（RESET してから）'); return true; } return false; };
+  const busy = () => { if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中はプログラムを切り替えられません（RESET してから）')); return true; } return false; };
   function selectProg(o) {
     if (busy()) { renderProgList(); return; }
     commitEditor();
@@ -1066,7 +1066,7 @@
     let n = progNum(text);
     if (n === null) { n = nextFree(); text = `O${String(n).padStart(4, '0')}\n` + text; }
     const old = progs.find((p) => p.o === n);
-    if (old && old.text !== text && !confirm(`${progLabel(n)} はすでに一覧にあります。上書きしますか？`)) return 0;
+    if (old && old.text !== text && !confirm(tl('{0} はすでに一覧にあります。上書きしますか？', progLabel(n)))) return 0;
     commitEditor();
     if (old) old.text = text; else progs.push({ o: n, text });
     curO = n;
@@ -1078,39 +1078,39 @@
     const v = prompt(msg, String(def));
     if (v === null) return 0;
     const n = parseInt(String(v).replace(/^\s*O/i, ''), 10);
-    if (!(n >= 1 && n <= 9999)) { addMsg('warn', 'O 番号は 1〜9999 で入れてください'); return 0; }
-    if (progs.some((p) => p.o === n)) { addMsg('warn', `${progLabel(n)} はすでに一覧にあります`); return 0; }
+    if (!(n >= 1 && n <= 9999)) { addMsg('warn', tl('O 番号は 1〜9999 で入れてください')); return 0; }
+    if (progs.some((p) => p.o === n)) { addMsg('warn', tl('{0} はすでに一覧にあります', progLabel(n))); return 0; }
     return n;
   }
   $('progSel').onchange = (e) => selectProg(+e.target.value);
   $('btnNewProg').onclick = () => {
     if (busy()) return;
-    const n = askNumber('新しいプログラムの O 番号（1〜9999）', nextFree());
+    const n = askNumber(tl('新しいプログラムの O 番号（1〜9999）'), nextFree());
     if (!n) return;
     addProg(`%\nO${String(n).padStart(4, '0')} (NEW)\nG21 G17 G40 G49 G80 G90\n\nM30\n%`);
     setMode('EDIT');
     ta.focus(); const p = ta.value.indexOf('\n\nM30'); if (p >= 0) ta.setSelectionRange(p + 1, p + 1);
-    addMsg('info', `${progLabel(n)} を作りました（モード［編集］）`);
+    addMsg('info', tl('{0} を作りました（モード［編集］）', progLabel(n)));
   };
   $('btnCopyProg').onclick = () => {
     if (busy()) return;
-    const n = askNumber(`${progLabel()} をコピーする先の O 番号`, nextFree(curO + 1));
+    const n = askNumber(tl('{0} をコピーする先の O 番号', progLabel()), nextFree(curO + 1));
     if (!n) return;
     commitEditor();
     const t = curProg().text.replace(/^(\s*)O\d+/m, `$1O${String(n).padStart(4, '0')}`);
     addProg(progNum(t) === n ? t : `O${String(n).padStart(4, '0')}\n` + t);
-    addMsg('info', `${progLabel(n)} にコピーしました`);
+    addMsg('info', tl('{0} にコピーしました', progLabel(n)));
   };
   $('btnDelProg').onclick = () => {
     if (busy()) return;
-    if (progs.length <= 1) { addMsg('warn', '最後の 1 本は削除できません'); return; }
-    if (!confirm(`${progLabel()} を削除しますか？（元に戻せません）`)) return;
+    if (progs.length <= 1) { addMsg('warn', tl('最後の 1 本は削除できません')); return; }
+    if (!confirm(tl('{0} を削除しますか？（元に戻せません）', progLabel()))) return;
     const o = curO;
     progs = progs.filter((p) => p.o !== o);
     curO = progs.slice().sort((a, b) => a.o - b.o)[0].o;
     ta.value = curProg().text; ta.scrollTop = 0;
     saveProgs(); renderProgList(); renderGutter(); compilePreview();
-    addMsg('info', `${progLabel(o)} を削除しました`);
+    addMsg('info', tl('{0} を削除しました', progLabel(o)));
   };
   function initProgs() {
     const saved = store.get('mcsim2.progs', null);
@@ -1128,15 +1128,15 @@
 
   // ================= ファイル・サンプル =================
   const sampleSel = $('sampleSel');
-  sampleSel.innerHTML = '<option value="">サンプルを選ぶ…</option>' + SAMPLES.map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
+  sampleSel.innerHTML = tl('<option value="">サンプルを選ぶ…</option>') + SAMPLES.map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
   sampleSel.onchange = () => {
     const i = sampleSel.value;
     sampleSel.value = '';
     if (i === '') return;
-    if (isAuto() && sim.run !== 'reset') { addMsg('warn', '運転中はプログラムを読み込めません（RESET してから）'); return; }
+    if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中はプログラムを読み込めません（RESET してから）')); return; }
     if (sim.mode !== 'EDIT') setMode('EDIT');
     const o = addProg(SAMPLES[+i].code());
-    if (o) addMsg('info', `サンプルを ${progLabel(o)} として一覧に入れました: ${SAMPLES[+i].name}（モードを［編集］にしました）`);
+    if (o) addMsg('info', tl('サンプルを {0} として一覧に入れました: {1}（モードを［編集］にしました）', progLabel(o), SAMPLES[+i].name));
   };
   $('btnOpen').onclick = () => $('fileInput').click();
   $('fileInput').onchange = (e) => {
@@ -1144,9 +1144,9 @@
     if (!file) return;
     const rd = new FileReader();
     rd.onload = () => {
-      if (isAuto() && sim.run !== 'reset') { addMsg('warn', '運転中は読み込めません'); return; }
+      if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中は読み込めません')); return; }
       const o = addProg(String(rd.result));
-      if (o) addMsg('info', `ファイル ${file.name} を ${progLabel(o)} として一覧に入れました`);
+      if (o) addMsg('info', tl('ファイル {0} を {1} として一覧に入れました', file.name, progLabel(o)));
     };
     rd.readAsText(file);
     e.target.value = '';
@@ -1177,7 +1177,7 @@
     const off = offOf(m);
     const ab = { x: sim.pos.x - off.x, y: sim.pos.y - off.y, z: sim.pos.z - off.z };
     const s = sim.curStep;
-    const title = sim.emg ? 'EMG 非常停止' : sim.alarm ? 'ALARM' : { run: '自動運転中', hold: 'フィードホールド', stop: '停止', reset: sim.mode }[sim.run];
+    const title = sim.emg ? tl('EMG 非常停止') : sim.alarm ? 'ALARM' : { run: tl('自動運転中'), hold: tl('フィードホールド'), stop: tl('停止'), reset: sim.mode }[sim.run];
     const color = sim.emg || sim.alarm ? '#b3261e' : sim.run === 'run' ? '#2f6b3f' : sim.run === 'hold' || sim.run === 'stop' ? '#9a7b00' : '#3a4a5c';
     return {
       pos: sim.pos, toolNo: sim.tool, tools: toolIdx, spin: Math.sign(sim.sAct), S: Math.abs(sim.sAct), cool: sim.cool, door: sim.door,
@@ -1228,8 +1228,8 @@
   compilePreview();
   v3.setView('all');
   v3.resize();
-  if (!refAll()) addMsg('info', '電源投入（インクリメンタル検出器）。まず原点復帰：モード［原点復帰］で ＋Z → ＋X → ＋Y を押します');
-  else addMsg('info', '電源投入。アブソリュート検出器なので、電源を切る前の位置から原点復帰なしで運転できます');
+  if (!refAll()) addMsg('info', tl('電源投入（インクリメンタル検出器）。まず原点復帰：モード［原点復帰］で ＋Z → ＋X → ＋Y を押します'));
+  else addMsg('info', tl('電源投入。アブソリュート検出器なので、電源を切る前の位置から原点復帰なしで運転できます'));
   window.__sim = sim; window.__v3 = v3; window.__api = { cycleStart, reset, setMode, door, get stock() { return stock; }, ofs, compilePreview, get preview() { return preview; }, ovr };
   requestAnimationFrame(frame);
 })();

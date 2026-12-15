@@ -463,16 +463,16 @@ M99
 %`;
 
   global.SAMPLES = [
-    { name: '総合加工（正面削り・輪郭・ポケット・穴あけ）', code: () => SOUGOU },
-    { name: '工具径補正 G41（外形＋円ポケット）', code: () => CRC },
-    { name: 'サブプログラム M98（ポケットを 1mm ずつ 5 段）', code: () => SUB },
-    { name: 'タップ M8（センタ穴 → 下穴 G83 → G84）', code: () => TAP },
-    { name: 'G65 マクロ（ボルト穴円を引数で 2 回）', code: () => MACRO },
-    { name: '矩形ポケット（ランピング＋ジグザグ）', code: genPocket },
-    { name: '穴あけサイクル（G81 / G83 / G73）', code: () => DRILL },
-    { name: '3D曲面（ボールエンドミル走査線）', code: genSurface },
-    { name: '文字彫刻「CNC」', code: () => ENGRAVE },
-    { name: 'アラームの例（早送りで干渉）', code: () => ALARM },
-    { name: 'アラームの例（工具長補正の番号ちがい）', code: () => ALARM_H },
+    { name: tl('総合加工（正面削り・輪郭・ポケット・穴あけ）'), code: () => SOUGOU },
+    { name: tl('工具径補正 G41（外形＋円ポケット）'), code: () => CRC },
+    { name: tl('サブプログラム M98（ポケットを 1mm ずつ 5 段）'), code: () => SUB },
+    { name: tl('タップ M8（センタ穴 → 下穴 G83 → G84）'), code: () => TAP },
+    { name: tl('G65 マクロ（ボルト穴円を引数で 2 回）'), code: () => MACRO },
+    { name: tl('矩形ポケット（ランピング＋ジグザグ）'), code: genPocket },
+    { name: tl('穴あけサイクル（G81 / G83 / G73）'), code: () => DRILL },
+    { name: tl('3D曲面（ボールエンドミル走査線）'), code: genSurface },
+    { name: tl('文字彫刻「CNC」'), code: () => ENGRAVE },
+    { name: tl('アラームの例（早送りで干渉）'), code: () => ALARM },
+    { name: tl('アラームの例（工具長補正の番号ちがい）'), code: () => ALARM_H },
   ];
 })(window);
