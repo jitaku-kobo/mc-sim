@@ -264,8 +264,14 @@
    */
   function interpret(src, opts) {
     const tools = opts.tools || {};
-    const wcsTbl = opts.wcs || {};
-    const Hof = opts.H || (() => 0), Dof = opts.D || (() => 0);
+    // ワーク座標と工具補正は写しを使う（マクロの #5221〜・G10 で書き換えても、実際の画面は動作 setwcs / setofs を実行したときに変わる）
+    const wcsTbl = {};
+    for (const k in (opts.wcs || {})) wcsTbl[k] = { x: 0, y: 0, z: 0, ...opts.wcs[k] };
+    const ofsT = opts.ofs ? { H: opts.ofs.H.slice(), Hw: opts.ofs.Hw.slice(), D: opts.ofs.D.slice(), Dw: opts.ofs.Dw.slice() } : null;
+    const Hof = ofsT ? (n) => (n > 0 && n < 100 ? ofsT.H[n] + ofsT.Hw[n] : 0) : opts.H || (() => 0);
+    const Dof = ofsT ? (n) => (n > 0 && n < 100 ? ofsT.D[n] + ofsT.Dw[n] : 0) : opts.D || (() => 0);
+    let skipW = opts.start && opts.start.skip ? { ...opts.start.skip } : { x: 0, y: 0, z: 0 };   // #5061〜#5063（G31 で止まった位置、ワーク座標）
+    let skipN = 0;                                       // G31 の通し番号（実行時に結果が違ったら opts.skipOv[番号] で差し替えて解析し直す）
     const start = opts.start || { pos: { x: 0, y: 0, z: 0 } };
     const lines = src.split(/\r?\n/);
     const steps = [], alarms = [], warnings = [];
@@ -289,7 +295,7 @@
       S: start.S || 0, spin: start.spin || 0, tool: start.tool || 0, next: start.tool || 0, cool: !!start.cool,
       initZ: 0, cyc: { R: null, Z: null, Q: null, P: 0 },
     };
-    const wcsOf = (n) => wcsTbl[n] || { x: 0, y: 0, z: 0 };
+    const wcsOf = (n) => wcsTbl[n] || (wcsTbl[n] = { x: 0, y: 0, z: 0 });
     const offNow = () => {
       const w = wcsOf(st.wcs);
       return { x: w.x, y: w.y, z: w.z + (st.len === 43 ? Hof(st.H) : st.len === 44 ? -Hof(st.H) : 0) };
@@ -306,13 +312,33 @@
       switch (n) {
         case 5001: return w.x; case 5002: return w.y; case 5003: return w.z;
         case 5021: return mpos.x; case 5022: return mpos.y; case 5023: return mpos.z;
+        case 5061: return skipW.x; case 5062: return skipW.y; case 5063: return skipW.z;
+        case 5201: case 5202: case 5203: return 0;   // 外部ワーク原点オフセット（使わない）
         case 4001: return st.motion; case 4002: return st.plane; case 4003: return st.abs ? 90 : 91;
         case 4005: return st.perRev ? 95 : 94; case 4006: return st.scale === 1 ? 21 : 20; case 4007: return st.comp;
         case 4008: return st.len || 49; case 4009: return st.cycle || 80; case 4010: return st.retract; case 4014: return st.wcs;
         case 4107: return st.D; case 4109: return st.feed; case 4111: return st.H; case 4119: return st.S; case 4120: return st.tool;
-        default: return undefined;
+        default: {
+          const wv = wcsVar(n);
+          if (wv) return wcsOf(wv.g)[wv.a];
+          const ov = ofsVar(n);
+          if (ov) return ofsT ? ofsT[ov.k][ov.n] : ov.k[0] === 'H' ? (ov.k === 'H' ? Hof(ov.n) : 0) : (ov.k === 'D' ? Dof(ov.n) : 0);
+          return undefined;
+        }
       }
     };
+    // #5221〜#5223 = G54 の X/Y/Z、20 番ずつで G55〜G59（#5321〜#5323）
+    function wcsVar(n) {
+      if (n < 5221 || n > 5323) return null;
+      const k = n - 5221, g = 54 + Math.floor(k / 20), a = k % 20;
+      return a <= 2 ? { g, a: 'xyz'[a] } : null;
+    }
+    // 工具補正メモリ C：#2001〜 H 摩耗、#2201〜 H 形状、#2401〜 D 摩耗、#2601〜 D 形状（#10001/#11001/#12001/#13001〜 も同じ）
+    function ofsVar(n) {
+      const T = [[2001, 'Hw'], [2201, 'H'], [2401, 'Dw'], [2601, 'D'], [10001, 'Hw'], [11001, 'H'], [12001, 'Dw'], [13001, 'D']];
+      for (const [b, k] of T) { const i = n - b + 1; if (i >= 1 && i <= 99) return { k, n: i }; }
+      return null;
+    }
     const getVar = (n) => {
       if (n === 0) return undefined;
       if (n >= 1 && n <= 33) return L[n];
@@ -381,10 +407,16 @@
             if (eq < 0) throw new Error(tl('= がありません'));
             const v = ex.read(str, eq + 1, true).v;
             if (n >= 1 && n <= 33) L[n] = v;
-            else if (n >= 100 && n <= 199) common[n] = v;
+            else if (n >= 100 && n <= 199) { common[n] = v; mstep.actions.push({ type: 'setvar', n, v }); }   // 実行したときに画面（測定）へ
             else if (n >= 500 && n <= 999) keep[n] = v;
+            else if (n === 3000 && opts.preview && skipN > 0) {   // 予測：G31 の結果は運転時の素材で決まるので、アラームと決めつけない
+              warnings.push({ line: li, msg: tl('G31 の測定結果しだいで「MC{0} {1}」になります（ここから先は運転時に実際の素材で計算）', 3000 + Math.round(v || 0), cmt.trim()) });
+              ended = true; return;
+            }
             else if (n === 3000) { fail(`MC${3000 + Math.round(v || 0)} ${cmt.trim() || tl('マクロのアラーム')}`); return; }
             else if (n === 3006) { mstep.actions.push({ type: 'stop', optional: false, msg: cmt.trim() }); steps.push(mstep); return; }
+            else if (wcsVar(n)) { const q = wcsVar(n); wcsOf(q.g)[q.a] = v || 0; mstep.actions.push({ type: 'setwcs', g: q.g, a: q.a, v: v || 0 }); }
+            else if (ofsVar(n) && ofsT) { const q = ofsVar(n); ofsT[q.k][q.n] = v || 0; mstep.actions.push({ type: 'setofs', k: q.k, n: q.n, v: v || 0 }); }
             else throw new Error(tl('#{0} には書き込めません', n));
           };
           const jump = (n) => {   // GOTO n：同じプログラムの中の N 番号へ
@@ -426,6 +458,7 @@
           }
         } catch (e) { fail(tl('PS0114 マクロの書き方が正しくありません: ') + e.message); }
         if (ended) break;
+        if (mstep.actions.length && steps[steps.length - 1] !== mstep) steps.push(mstep);   // ワーク座標・補正の書き換え
         continue;
       }
       let words, leftover = '';
@@ -458,12 +491,13 @@
       // ワーク座標の目標へ動く（今の補正で機械座標にする）
       const moveW = (to, rapid, geo) => {
         const off = offNow(), from = wpos();
-        if (dist(from, to) < 1e-9 && !(geo && geo.full)) return;
+        if (dist(from, to) < 1e-9 && !(geo && geo.full)) return null;
         const a = { type: 'move', rapid, feed: rapid ? 0 : rate(), lin: !!opts.rapidLinear, pts: null };
         const rec = { act: a, off, a: from, b: cp(to), comp: st.comp, D: st.comp !== 40 ? Dof(st.D) : 0, line: li, kind: 'line' };
         if (geo) Object.assign(rec, geo);
         emitMove(rec);
         mpos = add(to, off);
+        return a;
       };
       // 機械座標の目標へ（G28・G53・工具交換）
       const moveM = (to) => {
@@ -542,7 +576,7 @@
       for (const g of gs) {
         switch (g) {
           case 0: case 1: case 2: case 3: motionThis = g; break;
-          case 4: case 28: case 53: nonModal = g; break;
+          case 4: case 10: case 28: case 31: case 53: nonModal = g; break;
           case 17: case 18: case 19: st.plane = g; break;
           case 20: st.scale = 25.4; break;
           case 21: st.scale = 1; break;
@@ -662,7 +696,45 @@
       if (motionThis >= 0) { st.motion = motionThis; if (!cycleThis) st.cycle = 0; }
       if (cycleThis) { if (!st.cycle) st.initZ = wpos().z; st.cycle = cycleThis; }
 
-      if (nonModal === 4) {
+      if (nonModal === 10) {
+        // G10 L2 P1〜6 X Y Z：ワーク原点オフセットの設定（G91 なら加算）。L10〜L13 P番号 R値：工具補正（H 形状・H 摩耗・D 形状・D 摩耗）
+        const Lc = w.L !== undefined ? Math.round(w.L) : -1, P = w.P !== undefined ? Math.round(w.P) : -1;
+        if (Lc === 2) {
+          if (P < 1 || P > 6) alarm(tl('PS0032 G10 L2 の P は 1〜6（G54〜G59）です'));
+          else {
+            const g = 53 + P, o = wcsOf(g);
+            for (const a of ['x', 'y', 'z']) {
+              const v = w[a.toUpperCase()];
+              if (v === undefined) continue;
+              o[a] = st.abs ? v * st.scale : o[a] + v * st.scale;
+              act({ type: 'setwcs', g, a, v: o[a] });
+            }
+          }
+        } else if (Lc >= 10 && Lc <= 13) {
+          const k = { 10: 'H', 11: 'Hw', 12: 'D', 13: 'Dw' }[Lc];
+          if (!(P >= 1 && P <= 99)) alarm(tl('PS0032 G10 L{0} の P は 1〜99 です', Lc));
+          else if (w.R === undefined) alarm(tl('G10 L{0} に補正量 R がありません', Lc));
+          else if (!ofsT) warn(tl('G10 の工具補正はこの画面では使えません'));
+          else { const v = st.abs ? w.R * st.scale : ofsT[k][P] + w.R * st.scale; ofsT[k][P] = v; act({ type: 'setofs', k, n: P, v }); }
+        } else alarm(tl('PS0032 G10 の L{0} は未対応です（L2、L10〜L13 が使えます）', Lc < 0 ? '' : Lc));
+      } else if (nonModal === 31) {
+        // G31 スキップ機能：タッチプローブが触れたら（スキップ信号）そこで止まって次のブロックへ。止まった位置は #5061〜#5063
+        if (st.comp !== 40) alarm(tl('PS0035 工具径補正中（G41/G42）は G31 を使えません'));
+        else if (!hasXYZ) warn(tl('G31 に移動の指令がありません'));
+        else if (checkFeed()) {
+          const tp = tools[st.tool];
+          if (!tp || tp.type !== 'probe') warnOnce('g31tool', tl('G31：主軸の工具がタッチプローブではありません（スキップ信号が入らず終点まで動きます）'));
+          const p0 = wpos(), off = offNow();
+          const to = { x: axis('X', p0.x), y: axis('Y', p0.y), z: axis('Z', p0.z) };
+          const fromM = add(p0, off), toM = add(to, off), k = skipN++;
+          const r = (opts.skipOv && opts.skipOv[k]) || (opts.probe ? opts.probe(fromM, toM, st.tool) : null) || { hit: false };
+          const endM = r.hit ? cp(r.m) : toM, endW = sub(endM, off);
+          const a = moveW(endW, false);
+          if (a) a.skip = { k, from: fromM, to: toM, hit: !!r.hit };
+          else act({ type: 'skipchk', skip: { k, from: fromM, to: toM, hit: !!r.hit } });
+          skipW = cp(endW);
+        }
+      } else if (nonModal === 4) {
         const t = w.P !== undefined ? w.P / 1000 : (w.X !== undefined ? w.X : 0);
         if (t > 0) act({ type: 'dwell', t });
       } else if (nonModal === 28) {

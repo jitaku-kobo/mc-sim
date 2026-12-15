@@ -19,6 +19,7 @@
     atcTime: 1.8,                // 工具交換（アームの動き）秒
     pots: 14,                    // マガジンのポット数
     vise: { floor: 70, jawH: 45, jawW: 160, jawT: 40 },   // バイス：平行台を置く面の高さ、口金の高さ・幅・厚み
+    probe: { stylus: 50, bodyR: 20, bodyH: 45, stemR: 2 }, // タッチプローブ：球の先から本体の下面まで・本体の半径と高さ・スタイラスの軸の半径
   };
   const FRONT = 560;             // 主軸の中心から正面パネルまで
   const THROAT = 450;            // 主軸の中心からコラム前面まで
@@ -108,6 +109,9 @@
       holder: new THREE.MeshStandardMaterial({ color: 0x3d444c, metalness: 0.85, roughness: 0.3, envMap: ENV }),
       bright: new THREE.MeshStandardMaterial({ color: 0xdfe3e7, metalness: 1, roughness: 0.18, envMap: ENV }),
       insert: new THREE.MeshStandardMaterial({ color: 0xd9b54a, metalness: 0.9, roughness: 0.3, envMap: ENV }),
+      probe: new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.7, roughness: 0.35, envMap: ENV }),
+      stem: new THREE.MeshStandardMaterial({ color: 0xe8e8e2, metalness: 0.1, roughness: 0.5 }),
+      ruby: new THREE.MeshStandardMaterial({ color: 0xc8102e, metalness: 0.2, roughness: 0.15, envMap: ENV }),
       body: new THREE.MeshStandardMaterial({ color: 0x23282e, metalness: 0.6, roughness: 0.45, envMap: ENV }),
       mark: new THREE.MeshStandardMaterial({ color: 0xff8a1f, roughness: 0.5 }),
     };
@@ -384,6 +388,18 @@
       addm(Z(new THREE.CylinderGeometry(31.75, 31.75, 4, 40)), TM.holder, -16);
       g.add(mk(box(5, 14, 8), TM.mark, [30.5, 0, -3.5]));                   // 回転が分かる目印
       const hb = -18, face = tool.type === 'face';
+      if (tool.type === 'probe') {   // タッチプローブ：シャンク → 本体（LED の帯）→ スタイラス → ルビー球
+        const P = SPEC.probe, bot = TIP + Math.min(P.stylus, tool.len - 10), top = Math.min(hb - 4, bot + P.bodyH);
+        if (hb - top > 0.5) addm(Z(new THREE.CylinderGeometry(12.5, 12.5, hb - top, 32)), TM.holder, top + (hb - top) / 2);
+        addm(Z(new THREE.CylinderGeometry(P.bodyR, P.bodyR, top - bot - 8, 40)), TM.probe, bot + 8 + (top - bot - 8) / 2);
+        addm(Z(new THREE.CylinderGeometry(P.bodyR, 9, 8, 40)), TM.probe, bot + 4);
+        const led = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, emissive: 0x000000, roughness: 0.4 });
+        addm(Z(new THREE.CylinderGeometry(P.bodyR + 0.4, P.bodyR + 0.4, 5, 40)), led, top - 12);
+        g.userData.led = led;
+        addm(Z(new THREE.CylinderGeometry(P.stemR, P.stemR, bot - (TIP + r), 16)), TM.stem, (bot + TIP + r) / 2);
+        addm(new THREE.SphereGeometry(r, 24, 16), TM.ruby, TIP + r);
+        return;
+      }
       const nutH = face ? 0 : 14, bodyLen = hb - (nut + nutH);
       if (bodyLen > 1) addm(Z(new THREE.CylinderGeometry(25, face ? 22 : Math.max(12, Math.min(18, r + 8)), bodyLen, 36)), TM.holder, nut + nutH + bodyLen / 2);
       if (nutH) addm(Z(new THREE.CylinderGeometry(Math.max(12, Math.min(20, r + 9)), Math.max(12, Math.min(20, r + 9)), nutH, 6)), TM.bright, nut + nutH / 2);
@@ -643,6 +659,10 @@
       const keyOf = (T) => { const t = toolOf(T); return t ? JSON.stringify(t) : ''; };
       A.ends.forEach((g, j) => { if (g.userData.key !== keyOf(carry[j])) setToolMesh(g, toolOf(carry[j])); });
       if (toolG.userData.key !== keyOf(spT)) setToolMesh(toolG, toolOf(spT));
+      if (toolG.userData.led) {   // プローブの LED：緑＝待機、赤＝接触（スキップ信号）
+        const c = st.probeLed === 'hit' ? 0xff2020 : st.probeLed === 'ready' ? 0x20e040 : 0x000000;
+        toolG.userData.led.emissive.setHex(c); toolG.userData.led.color.setHex(c ? c : 0x1a1a1a);
+      }
       A.pots.forEach((p, k) => {
         const want = A.ex && k === A.ex.k ? (u < 0.15 ? A.ex.next : u < 0.8 ? 0 : A.ex.prev) : A.content[k];
         const key = keyOf(want);

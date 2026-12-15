@@ -15,8 +15,9 @@
   const AX = ['x', 'y', 'z'];
   const TYPE_LABEL = {
     flat: tl('フラットエンドミル'), ball: tl('ボールエンドミル'), drill: tl('ドリル(118°)'), spot: tl('センタードリル(90°)'),
-    face: tl('フェイスミル'), tap: tl('タップ'),
+    face: tl('フェイスミル'), tap: tl('タップ'), probe: tl('タッチプローブ'),
   };
+  const PRB = SPEC.probe;            // タッチプローブ（球の先から本体の下面まで 50mm、本体 φ40）
   const DEFAULT_TOOLS = [
     { t: 1, type: 'flat', dia: 10, len: 50 },
     { t: 2, type: 'ball', dia: 6, len: 45 },
@@ -26,6 +27,7 @@
     { t: 6, type: 'flat', dia: 4, len: 35 },
     { t: 7, type: 'drill', dia: 6.8, len: 70 },
     { t: 8, type: 'tap', dia: 8, len: 60 },
+    { t: 20, type: 'probe', dia: 6, len: 95 },   // タッチプローブ（ルビー球 φ6、ホルダから球の先まで 95mm）
   ];
   const DEFAULT_MODAL = { motion: 0, abs: true, plane: 17, feed: 0, perRev: false, scale: 1, retract: 98, wcs: 54, len: 0, H: 0, comp: 40, D: 0 };
   const FEED_OV = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200];
@@ -44,13 +46,16 @@
     view: Object.assign({ path: true, cover: true, depth: false, chips: true }, cfg0.view || {}),
     linRapid: cfg0.linRapid ?? false, autoG54: cfg0.autoG54 ?? true,
     // 原点復帰が必要か：既定はアブソリュート検出器（不要）。v2 より前の保存値（既定が「必要」だった）は使わない
-    needRef: cfg0.v >= 2 ? (cfg0.needRef ?? false) : false, v: 3,
+    needRef: cfg0.v >= 2 ? (cfg0.needRef ?? false) : false, v: 4,
   };
+  const firstProbe = !(cfg0.v >= 4);   // タッチプローブを入れる前の保存データ → T20 と測定マクロを足す
   const saveCfg = () => store.set('mcsim2.cfg', cfg);
   let tools = loadTools();
+  if (firstProbe && !tools.some((t) => t.type === 'probe') && !tools.some((t) => t.t === 20)) tools.push({ t: 20, type: 'probe', dia: 6, len: 95 });
   let toolIdx = {};
   indexTools();
   const ofs = loadOfs();
+  if (firstProbe) { const t = toolIdx[20]; if (t && t.type === 'probe' && !ofs.H[20]) { ofs.H[20] = SPEC.HOLDER_L + t.len; ofs.D[20] = t.dia / 2; } store.set('mcsim2.tools', tools); }
   const saveOfs = () => store.set('mcsim2.ofs', ofs);
   const macroVars = store.get('mcsim2.vars', {});   // カスタムマクロの保持型変数 #500〜#999
   const ovr = { feed: 100, rapid: 100, spindle: 100, speed: 3, single: false, skip: false, opt: false, jogFeed: 500, rapidJog: false };
@@ -64,6 +69,8 @@
     time: 0, removed: 0, frameRemoved: 0, lastCut: 0, parts: 0, rel: { x: 0, y: 0, z: 0 },
     jog: null, hnd: { axis: 'x', mul: 1, q: 0 }, refMove: null, feedNow: 0, moving: false,
     alarmHist: [],
+    skipW: { x: 0, y: 0, z: 0 }, skipM: null, probeT: -1e9, runOpts: null, skipOv: [],   // G31・プローブ
+    mvars: {},                                     // コモン変数 #100〜#199（運転で実行した値。測定画面に出す）
   };
 
   // 電源を切る前の機械位置・主軸の工具（アブソリュート検出器なので覚えている）
@@ -183,16 +190,18 @@
   // ================= コンパイル（解析） =================
   function ncOpts(mdi) {
     return {
-      tools: toolIdx, wcs: ofs.wcs, H: Hval, D: Dval, blockSkip: ovr.skip, rapidLinear: cfg.linRapid, mdi, mainLines,
+      tools: toolIdx, wcs: JSON.parse(JSON.stringify(ofs.wcs)), H: Hval, D: Dval, blockSkip: ovr.skip, rapidLinear: cfg.linRapid, mdi, mainLines,
+      ofs: { H: ofs.H.slice(), Hw: ofs.Hw.slice(), D: ofs.D.slice(), Dw: ofs.Dw.slice() },
       vars: Object.assign({}, macroVars),   // #500〜#999（保持型）。予測では写しを使う
-      start: { pos: { ...sim.pos }, tool: sim.tool, spin: sim.spin, S: sim.S, cool: sim.cool, modal: { ...sim.modal } },
+      probe: (a, b, T) => probeContact(a, b, T),   // G31 の予測（今の素材の形で、どこで触れるか）
+      start: { pos: { ...sim.pos }, tool: sim.tool, spin: sim.spin, S: sim.S, cool: sim.cool, modal: { ...sim.modal }, skip: { ...sim.skipW } },
     };
   }
   let preview = null;
   function compilePreview() {
     clearTimeout(compileTimer); compileTimer = 0;
     commitEditor();
-    preview = NC.interpret(buildSrc(), ncOpts(false));
+    preview = NC.interpret(buildSrc(), Object.assign(ncOpts(false), { preview: true }));
     const est = buildPath(preview, ncOpts(false).start);
     marks = new Map();
     for (const w of preview.warnings) if (w.line < mainLines) marks.set(w.line, 'warn');
@@ -251,7 +260,7 @@
       if (sim.ai < s.actions.length) return s.actions[sim.ai];
       if (s.snap) sim.modal = { ...s.snap };
       sim.si++; sim.ai = 0; sim.as = null;
-      if (ovr.single && s.actions.length) { setRun('stop'); return null; }
+      if (ovr.single && s.actions.length && !s.macro) { setRun('stop'); return null; }
     }
   }
   function nextAct() { sim.ai++; sim.as = null; }
@@ -302,7 +311,10 @@
     return budget - use;
   }
   function execFeed(a, budget) {
-    if (!sim.as) sim.as = { k: 0 };
+    if (!sim.as) {
+      if (a.skip && !checkSkip(a)) return budget;   // G31 の結果が予測と違った → 解析し直した新しい動作でやり直す
+      sim.as = { k: 0 };
+    }
     const rate = Math.min(20000, (a.feed * ovr.feed) / 100);
     sim.feedNow = rate;
     if (rate <= 0) {
@@ -319,7 +331,7 @@
         const t = d / v;
         budget -= t; sim.time += t;
         sim.as.k++;
-        if (sim.as.k >= a.pts.length) { nextAct(); return budget; }
+        if (sim.as.k >= a.pts.length) { if (a.skip) skipDone(a); nextAct(); return budget; }
       } else {
         const k = can / d, p = sim.pos;
         if (!moveTo({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k, z: p.z + (q.z - p.z) * k }, false)) return 0;
@@ -337,6 +349,7 @@
       case 'spindle': {
         if (!sim.as) {
           if (a.dir && sim.door > 0.05) { raise(tl('EX1001 扉が開いているため主軸を回せません')); return 0; }
+          if (a.dir && isProbe(sim.tool)) { raise(tl('SIM タッチプローブを付けたまま主軸を回そうとしました（プローブに M03/M04 は使えません）')); return 0; }
           sim.spin = a.dir; sim.S = a.S;
           const tgt = a.dir * a.S * ovr.spindle / 100;
           const T = Math.abs(tgt - sim.sAct) / SPN_ACC;            // 主軸速度到達まで待つ
@@ -349,6 +362,13 @@
         return budget - use;
       }
       case 'coolant': sim.cool = a.on; nextAct(); return budget;
+      case 'setwcs':
+        ofs.wcs[a.g][a.a] = +a.v.toFixed(4); saveOfs(); renderWcs();
+        addMsg('info', tl('ワーク座標 G{0} の {1} を {2} にしました', a.g, a.a.toUpperCase(), a.v.toFixed(3)), curLine());
+        nextAct(); return budget;
+      case 'setofs': ofs[a.k][a.n] = +a.v.toFixed(4); saveOfs(); renderOfs(); nextAct(); return budget;
+      case 'setvar': sim.mvars[a.n] = a.v; nextAct(); return budget;
+      case 'skipchk': sim.skipOv[a.skip.k] = a.skip.hit ? { hit: true, m: { ...sim.pos } } : { hit: false }; nextAct(); return budget;
       case 'tsel': sim.tsel = a.tool; nextAct(); return budget;
       case 'orient': return timed(ORIENT_T, budget);
       case 'stop':
@@ -379,7 +399,7 @@
   const LIM = SPEC.travel;
   const refAll = () => sim.ref.x && sim.ref.y && sim.ref.z;
   /** 機械座標 q へ動かす（ソフトリミット・切削・衝突を確かめる）。止まったら false */
-  function moveTo(q, rapid) {
+  function moveTo(q, rapid, opt) {
     // ストロークの確認
     for (const a of AX) {
       const [lo, hi] = LIM[a];
@@ -388,7 +408,7 @@
       if (q[a] > hi2 + 1e-6 || q[a] < lo2 - 1e-6) {
         const plus = q[a] > hi2;
         const t = { ...q }; t[a] = plus ? hi2 : lo2;
-        moveTo(t, rapid);
+        if (!moveTo(t, rapid, opt)) return false;
         const code = soft ? (plus ? 'OT0500' : 'OT0501') : (plus ? 'OT0506' : 'OT0507');
         raise(`${code} ${plus ? '+' : '-'}${a.toUpperCase()} ${soft ? tl('オーバトラベル（ソフト）') : tl('オーバトラベル（ハード）')}`);
         return false;
@@ -396,6 +416,7 @@
     }
     const p = sim.pos;
     const tool = toolOf(sim.tool);
+    if (tool && tool.type === 'probe') return moveProbe(p, q, opt, tool);
     const L = tool ? SPEC.HOLDER_L + tool.len : 0;
     const tipZ = (g) => g.z - L - S0.z;   // 素材の座標での刃先の高さ（上面 = 0）
     if (stock && SI && Math.min(tipZ(p), tipZ(q)) < 0.5) {
@@ -446,6 +467,103 @@
     return true;
   }
 
+  // ================= タッチプローブ =================
+  const isProbe = (T) => { const t = toolOf(T); return !!t && t.type === 'probe'; };
+  const sphBox = (cx, cy, cz, r, x0, x1, y0, y1, z0, z1) => {
+    const nx = Math.max(x0, Math.min(cx, x1)) - cx, ny = Math.max(y0, Math.min(cy, y1)) - cy, nz = Math.max(z0, Math.min(cz, z1)) - cz;
+    return nx * nx + ny * ny + nz * nz < r * r;
+  };
+  /** プローブ（工具 T）のゲージ位置が g のとき、球が材料・バイス・テーブルに食い込むか（extra = 半径に足す余裕） */
+  function ballHit(g, T, extra = 0) {
+    if (!stock || !SI) return false;
+    const t = toolOf(T), r = t.dia / 2 + extra;
+    const cx = g.x - S0.x, cy = g.y - S0.y, cz = g.z - (SPEC.HOLDER_L + t.len) + t.dia / 2 - S0.z;
+    if (stock.ballHits(cx, cy, cz, r)) return true;
+    const sx = cfg.stock.x, sy = cfg.stock.y;
+    const jawZ = SI.jawTop - SI.top, floorZ = SI.floorZ - SI.top, tableZ = SPEC.TT - SI.top;
+    if (cz - r > jawZ) return false;
+    const jx0 = sx / 2 - SI.jw, jx1 = sx / 2 + SI.jw;
+    return sphBox(cx, cy, cz, r, jx0, jx1, -SI.JT, 0, tableZ, jawZ) || sphBox(cx, cy, cz, r, jx0, jx1, sy, sy + SI.JT, tableZ, jawZ)
+      || sphBox(cx, cy, cz, r, jx0 - 20, jx1 + 20, SI.by0 - SI.y0, SI.by1 - SI.y0, tableZ, floorZ)
+      || sphBox(cx, cy, cz, r, sx / 2 - SPEC.table.w / 2, sx / 2 + SPEC.table.w / 2, sy / 2 - SPEC.table.d / 2, sy / 2 + SPEC.table.d / 2, tableZ - 100, tableZ);
+  }
+  /** a → b（機械座標のゲージ位置）へ動いたとき、プローブの球が最初に触れる位置。{ hit, m } */
+  function probeContact(a, b, T) {
+    if (!isProbe(T) || !stock) return { hit: false };
+    const r = toolOf(T).dia / 2, d = dist(a, b);
+    const at = (k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });
+    if (ballHit(a, T)) return { hit: true, m: { ...a } };
+    const n = Math.max(1, Math.ceil(d / Math.min(0.2, r * 0.3)));
+    for (let i = 1; i <= n; i++) {
+      if (!ballHit(at(i / n), T)) continue;
+      let lo = (i - 1) / n, hi = i / n;
+      for (let it = 0; it < 60 && (hi - lo) * d > 1e-7; it++) { const mid = (lo + hi) / 2; if (ballHit(at(mid), T)) hi = mid; else lo = mid; }
+      return { hit: true, m: at(lo) };
+    }
+    return { hit: false };
+  }
+  function touchProbe(m) { sim.probeT = performance.now(); sim.skipM = { ...m }; }
+  /** プローブを付けての移動：触れたら止まる（手動）／アラーム（G31 以外の自動運転）。本体の衝突も見る */
+  function moveProbe(p, q, opt, tool) {
+    const c = probeContact(p, q, sim.tool);
+    const end = c.hit ? c.m : q;
+    if (stock && SI) {
+      const L = SPEC.HOLDER_L + tool.len, sty = Math.min(PRB.stylus, tool.len - 10), R = PRB.bodyR;
+      const jawZ = SI.jawTop - SI.top, sx = cfg.stock.x, sy = cfg.stock.y;
+      const d = dist(p, end), n = Math.max(1, Math.ceil(d / 0.5));
+      for (let i = 1; i <= n; i++) {
+        const k = i / n;
+        const g = { x: p.x + (end.x - p.x) * k, y: p.y + (end.y - p.y) * k, z: p.z + (end.z - p.z) * k };
+        const cx = g.x - S0.x, cy = g.y - S0.y, bz = g.z - L - S0.z + sty;   // 本体の下面の高さ（素材の上面 = 0）
+        if (bz > 0.5 && bz > jawZ) continue;
+        const hitStock = stock.maxHeightIn(cx, cy, R) > bz;
+        const hitJaw = bz < jawZ && ['front', 'back'].some((w) => {
+          const y0 = w === 'front' ? -SI.JT : sy, y1 = w === 'front' ? 0 : sy + SI.JT;
+          const nx = Math.max(sx / 2 - SI.jw, Math.min(cx, sx / 2 + SI.jw)), ny = Math.max(y0, Math.min(cy, y1));
+          return (cx - nx) ** 2 + (cy - ny) ** 2 < R * R;
+        });
+        if (hitStock || hitJaw) {
+          sim.pos = g;
+          raise(hitStock ? tl('SIM プローブの本体が材料に衝突しました（下げすぎ。スタイラスの長さは {0}mm）', sty) : tl('SIM プローブの本体がバイスの口金に衝突しました'));
+          return false;
+        }
+      }
+    }
+    if (!c.hit) { sim.pos = { ...q }; return true; }
+    sim.pos = { ...c.m };
+    touchProbe(c.m);
+    if (opt && opt.manual) {
+      sim.jog = null; sim.hnd.q = 0; sim.refMove = null;
+      addMsgOnce('ptouch', 'info', tl('プローブが接触しました — 軸を止めました（機械座標 X{0} Y{1} Z{2}）', c.m.x.toFixed(3), c.m.y.toFixed(3), c.m.z.toFixed(3)));
+      return false;
+    }
+    raise(tl('SIM G31 以外の移動でプローブが当たりました（スタイラス破損のおそれ。当てる移動は G31 か測定マクロで）'));
+    return false;
+  }
+  // ---- G31（スキップ）：実行の始めに、今の素材で本当に触れる位置を確かめる ----
+  function checkSkip(a) {
+    const sk = a.skip, r = probeContact(sim.pos, sk.to, sim.tool);
+    const act = r.hit ? { hit: true, m: { ...r.m } } : { hit: false };
+    sim.skipOv[sk.k] = act;
+    const end = a.pts[a.pts.length - 1];
+    if (act.hit === sk.hit && (!act.hit || dist(act.m, end) < 1e-5)) return true;
+    // 予測（運転開始時の素材の形）と違う：同じ条件で、ここまでの G31 の結果を入れて解析し直す
+    const R = sim.runOpts;
+    const o = { ...R.o, vars: { ...R.o.vars }, skipOv: sim.skipOv.slice() };
+    const np = NC.interpret(R.src, o);
+    const s = np.steps[sim.si], na = s && s.actions[sim.ai];
+    if (!s || s.line !== sim.curStep.line || !na || !na.skip) { raise(tl('SIM G31 の結果でプログラムを計算し直せませんでした')); return false; }
+    sim.prog = np; sim.curStep = s; sim.entered = sim.si; sim.as = null;
+    Object.assign(macroVars, o.vars); store.set('mcsim2.vars', macroVars);
+    if (sim.src === 'MEM') buildPath(np, R.o.start);
+    return false;
+  }
+  function skipDone(a) {
+    const m = sim.curStep && sim.curStep.snap ? sim.curStep.snap : sim.modal, off = offOf(m);
+    sim.skipW = { x: sim.pos.x - off.x, y: sim.pos.y - off.y, z: sim.pos.z - off.z };
+    if (a.skip.hit) touchProbe(sim.pos);
+  }
+
   // ================= 手動（ジョグ・ハンドル・原点復帰） =================
   function manual(dt) {
     sim.moving = false;
@@ -458,7 +576,7 @@
       const q = { ...sim.pos }; q[a] += Math.sign(d) * step;
       if (Math.abs(d) < 1e-4) q[a] = 0;
       sim.feedNow = slow * 60; sim.moving = true;
-      if (!moveTo(q, true)) return;
+      if (!moveTo(q, true, { manual: true })) return;
       if (Math.abs(sim.pos[a]) < 1e-4) {
         sim.pos[a] = 0; sim.ref[a] = true; sim.refMove = null;
         addMsg('ok', tl('{0} 軸 原点復帰 完了', a.toUpperCase()));
@@ -471,7 +589,7 @@
       const rate = ovr.rapidJog ? (RAPID * ovr.rapid) / 100 : ovr.jogFeed;
       const q = { ...sim.pos }; q[axis] += dir * (rate / 60) * dt;
       sim.feedNow = rate; sim.moving = true;
-      moveTo(q, ovr.rapidJog);
+      moveTo(q, ovr.rapidJog, { manual: true });
       return;
     }
     if (sim.mode === 'HND' && Math.abs(sim.hnd.q) > 1e-6) {
@@ -480,7 +598,7 @@
       sim.hnd.q -= d;
       const q = { ...sim.pos }; q[a] += d;
       sim.feedNow = HND_MAX; sim.moving = true;
-      if (!moveTo(q, false)) sim.hnd.q = 0;
+      if (!moveTo(q, false, { manual: true })) sim.hnd.q = 0;
     }
   }
 
@@ -501,6 +619,8 @@
     const src = mdi ? $('mdi').value + '\n' + libSrc(null) : buildSrc();
     if (!src.trim()) { addMsg('warn', mdi ? tl('MDI に入力がありません') : tl('プログラムが空です')); return; }
     const o = ncOpts(mdi);
+    sim.runOpts = { src, o: { ...o, vars: { ...o.vars } } };   // G31 の結果が予測と違ったとき、同じ条件で解析し直すため
+    sim.skipOv = [];
     sim.prog = NC.interpret(src, o);
     Object.assign(macroVars, o.vars); store.set('mcsim2.vars', macroVars);   // 保持型変数は運転の始めに反映（先読みで計算するため）
     if (!mdi) buildPath(sim.prog, ncOpts(false).start);
@@ -559,6 +679,7 @@
     if (!['JOG', 'HND', 'REF'].includes(sim.mode)) { addMsg('warn', tl('手動の主軸操作はモード［ジョグ］［ハンドル］で行います')); return; }
     if (dir && sim.doorTarget > 0) { addMsg('warn', tl('扉を閉めてください')); return; }
     if (dir && !sim.tool) { addMsg('warn', tl('主軸に工具が付いていません')); }
+    if (dir && isProbe(sim.tool)) { addMsg('warn', tl('タッチプローブが付いているので主軸は回せません')); return; }
     sim.spin = dir;
     if (dir && !sim.S) sim.S = 500;
   }
@@ -712,6 +833,7 @@
     $('spCCW').classList.toggle('on', sim.spin === -1);
     $('clOn').classList.toggle('on', sim.cool);
     if (!$('scrMag').hidden) renderMag();
+    if (!$('scrMeas').hidden) renderMeas();
     followLine();
   }
   // ---- 工具補正画面 ----
@@ -746,8 +868,8 @@
     if (tb.contains(document.activeElement)) return;
     const rows = [];
     for (let g = 54; g <= 59; g++) {
-      const inp = (a) => `<input type="number" step="0.001" data-g="${g}" data-a="${a}" value="${ofs.wcs[g][a].toFixed(3)}">`;
-      rows.push(`<tr><th>G${g}</th><td>${inp('x')}</td><td>${inp('y')}</td><td>${inp('z')}</td></tr>`);
+      const inp = (a) => `<td${wcsCur.g === g && wcsCur.a === a ? ' class="cur"' : ''}><input type="number" step="0.001" data-g="${g}" data-a="${a}" value="${ofs.wcs[g][a].toFixed(3)}"></td>`;
+      rows.push(`<tr><th>G${g}</th>${inp('x')}${inp('y')}${inp('z')}</tr>`);
     }
     tb.innerHTML = rows.join('');
   }
@@ -761,6 +883,98 @@
     if (!isAuto()) compilePreview();
   });
   $('btnSetG54').onclick = () => { setG54ToStock(true); if (!isAuto()) compilePreview(); };
+  // ---- キー入力と［測定］［+入力］［入力］（カーソルのある G5x の行に入れる） ----
+  const wcsCur = { g: 54, a: 'x' };
+  const showWcsCur = () => {
+    txt('wcsCur', `G${wcsCur.g} ${wcsCur.a.toUpperCase()}`);
+    document.querySelectorAll('#wcsBody td').forEach((td) => { const i = td.querySelector('input'); td.classList.toggle('cur', !!i && +i.dataset.g === wcsCur.g && i.dataset.a === wcsCur.a); });
+  };
+  $('wcsBody').addEventListener('focusin', (e) => { const i = e.target; if (i.dataset.g) { wcsCur.g = +i.dataset.g; wcsCur.a = i.dataset.a; showWcsCur(); } });
+  function wcsKey(kind) {
+    const raw = $('wcsKey').value.trim().toUpperCase();
+    const m = raw.match(/^([XYZ])?\s*([-+]?(?:\d+\.?\d*|\.\d+))$/);
+    if (!m) { addMsg('warn', tl('キー入力が読めません（例: X0  Z0  X-3.）')); return; }
+    if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中はワーク座標を変えられません（RESET してから）')); return; }
+    const a = m[1] ? m[1].toLowerCase() : wcsCur.a, v = parseFloat(m[2]), g = wcsCur.g, o = ofs.wcs[g];
+    const old = o[a];
+    if (kind === 'meas') {
+      const H = a === 'z' ? Hval(sim.tool) : 0;
+      if (a === 'z' && sim.tool && !(H > 0)) addMsg('warn', tl('主軸の工具 T{0} の H{1} が 0 です（工具長を入れてから測定）', sim.tool, sim.tool));
+      o[a] = sim.pos[a] - H - v;
+    } else if (kind === 'plus') o[a] = old + v;
+    else o[a] = v;
+    o[a] = +o[a].toFixed(3);
+    saveOfs(); renderWcs(); showWcsCur();
+    $('wcsKey').value = '';
+    const how = { meas: tl('測定'), plus: tl('+入力'), inp: tl('入力') }[kind];
+    addMsg('info', tl('G{0} {1}: {2} → {3}（{4}）', g, a.toUpperCase(), old.toFixed(3), o[a].toFixed(3), how)
+      + (kind === 'meas' ? tl(' 今の位置がワーク座標 {0}{1} になりました', a.toUpperCase(), v) : ''));
+    if (!isAuto()) compilePreview();
+  }
+  $('wcsMeas').onclick = () => wcsKey('meas');
+  $('wcsPlus').onclick = () => wcsKey('plus');
+  $('wcsInp').onclick = () => wcsKey('inp');
+  $('wcsKey').addEventListener('keydown', (e) => { if (e.key === 'Enter') wcsKey('inp'); });
+
+  // ---- 測定画面（タッチプローブ） ----
+  function renderMeas() {
+    const T = sim.tool, on = isProbe(T), t = toolOf(T);
+    const led = !on ? '' : (performance.now() - sim.probeT < 400 || sim.touching) ? 'hit' : 'ready';
+    $('probeLed').className = 'led ' + led;
+    const pt = tools.find((x) => x.type === 'probe');
+    txt('probeState', on ? tl('T{0} タッチプローブ　球 φ{1}（D{2} = {3}）　{4}', T, t.dia, T, Dval(T).toFixed(3), led === 'hit' ? tl('接触中') : tl('待機'))
+      : pt ? tl('主軸にプローブがありません（T{0} M06 で付けます）', pt.t) : tl('工具表にタッチプローブがありません（工具表で種類を「タッチプローブ」に）'));
+    for (const a of AX) {
+      txt('skM' + a, sim.skipM ? f3(sim.skipM[a]) : '—');
+      txt('skW' + a, f3(sim.skipW[a]));
+    }
+    const v = (n) => (sim.mvars[n] === undefined ? '  —   ' : sim.mvars[n].toFixed(3));
+    txt('measRes', tl('結果 #130 {0}  #131 {1}\n     #132 {2}  #133 {3}', v(130), v(131), v(132), v(133)));
+  }
+  const MEAS_V = { z: tl('面の位置'), xp: tl('面の位置'), xm: tl('面の位置'), yp: tl('面の位置'), ym: tl('面の位置'), bore: tl('穴径 D'), boss: tl('ボス径 D'), corner: tl('角 X=Y') };
+  $('measType').onchange = () => {
+    const k = $('measType').value;
+    txt('measVLabel', MEAS_V[k]);
+    if (k === 'bore' || k === 'boss') { if (!(+$('measV').value > 0)) $('measV').value = 30; } else if (+$('measV').value === 30) $('measV').value = 0;
+    $('measZ').disabled = !['bore', 'boss', 'corner'].includes(k);
+  };
+  $('measType').onchange();
+  $('btnMeasMdi').onclick = () => {
+    const k = $('measType').value, v = +$('measV').value, z = +$('measZ').value, S = $('measWcs').value;
+    if (!isProbe(sim.tool)) { const pt = tools.find((x) => x.type === 'probe'); addMsg('warn', pt ? tl('先に T{0} M06 でプローブを主軸に付けて、測る所の近くへ動かしてください', pt.t) : tl('工具表にタッチプローブがありません')); return; }
+    if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中は入れられません（RESET してから）')); return; }
+    const nf = (x) => { const r = Math.round(x * 1000) / 1000; return (Object.is(r, -0) ? 0 : r).toFixed(3).replace(/0+$/, ''); };
+    const s = S ? ' S' + S : '';
+    const body = {
+      z: `G65 P9702 Z${nf(v)}${s}`, xp: `G65 P9702 X${nf(v)}${s}`, xm: `G65 P9702 X${nf(v)}${s}`, yp: `G65 P9702 Y${nf(v)}${s}`, ym: `G65 P9702 Y${nf(v)}${s}`,
+      bore: `G65 P9703 D${nf(v)} Z${nf(z)}${S ? ' X0. Y0.' + s : ''}`, boss: `G65 P9704 D${nf(v)} Z${nf(z)}${S ? ' X0. Y0.' + s : ''}`, corner: `G65 P9705 X${nf(v)} Y${nf(v)} Z${nf(z)}${s}`,
+    }[k];
+    const T = sim.tool;
+    setMode('MDI');
+    $('mdi').value = `G90 G17 G40 G80 G${sim.modal.wcs || 54} G43 H${T}
+${body}`;
+    addMsg('info', tl('MDI に入れました: {0}　（扉を閉めて［サイクルスタート］）', body));
+  };
+  function installProbeMacros(force) {
+    let n = 0;
+    for (const t of PROBE_MACROS) {
+      const o = progNum(t), old = progs.find((p) => p.o === o);
+      if (old && !force) continue;
+      if (old) old.text = t; else progs.push({ o, text: t });
+      n++;
+    }
+    saveProgs(); renderProgList();
+    return n;
+  }
+  $('btnProbeMacros').onclick = () => {
+    if (busy()) return;
+    if (!confirm(tl('プログラム一覧の O9701〜O9707 を、元の測定マクロで上書きします。よろしいですか？'))) return;
+    commitEditor();
+    installProbeMacros(true);
+    if (curO >= 9701 && curO <= 9707) { ta.value = curProg().text; renderGutter(); }
+    compilePreview();
+    addMsg('info', tl('測定マクロ O9701〜O9707 を入れ直しました'));
+  };
   // ---- アラーム画面 ----
   function renderAlarms() {
     const ul = $('almList');
@@ -782,14 +996,14 @@
   }
   const toolCells = (T) => { const t = toolOf(T); return t ? `<td>${TYPE_LABEL[t.type]}</td><td>φ${t.dia}</td><td>${t.len}</td>` : '<td></td><td></td><td></td>'; };
   // ---- ソフトキー ----
-  const SCR_TITLE = { scrPos: tl('位置（総合）'), scrOfs: tl('オフセット（工具補正）'), scrWcs: tl('ワーク座標系設定'), scrMag: tl('工具マガジン'), scrAlm: tl('アラームメッセージ') };
+  const SCR_TITLE = { scrPos: tl('位置（総合）'), scrOfs: tl('オフセット（工具補正）'), scrWcs: tl('ワーク座標系設定'), scrMag: tl('工具マガジン'), scrAlm: tl('アラームメッセージ'), scrMeas: tl('測定（タッチプローブ）') };
   document.querySelectorAll('.softkeys button').forEach((b) => {
     b.onclick = () => {
       document.querySelectorAll('.softkeys button').forEach((x) => x.classList.toggle('on', x === b));
       document.querySelectorAll('.scr').forEach((s) => { s.hidden = s.id !== b.dataset.scr; });
       txt('scrTitle', SCR_TITLE[b.dataset.scr]);
       if (b.dataset.scr === 'scrOfs') renderOfs();
-      if (b.dataset.scr === 'scrWcs') renderWcs();
+      if (b.dataset.scr === 'scrWcs') { renderWcs(); showWcsCur(); }
       if (b.dataset.scr === 'scrAlm') renderAlarms();
       if (b.dataset.scr === 'scrMag') { magKey = ''; renderMag(); }
     };
@@ -1182,6 +1396,7 @@
     return {
       pos: sim.pos, toolNo: sim.tool, tools: toolIdx, spin: Math.sign(sim.sAct), S: Math.abs(sim.sAct), cool: sim.cool, door: sim.door,
       atc, tsel: sim.tsel, removed: cfg.view.chips ? sim.frameRemoved : 0,
+      probeLed: !isProbe(sim.tool) ? 'off' : (performance.now() - sim.probeT < 400 || sim.touching) ? 'hit' : 'ready',
       heightAt: (x, y) => stock.heightAt(x, y),
       lamp: sim.emg || sim.alarm ? 'alarm' : sim.run === 'run' ? 'run' : (sim.run === 'hold' || sim.run === 'stop' || sim.done) ? 'stop' : 'off',
       screen: uiTick ? {
@@ -1210,6 +1425,7 @@
     if (sim.door !== sim.doorTarget) sim.door += Math.sign(sim.doorTarget - sim.door) * Math.min(Math.abs(sim.doorTarget - sim.door), dt * 1.2);
     if (stock) stock.update();
     uiTick = now - lastUI > 80;
+    if (uiTick) sim.touching = isProbe(sim.tool) && !atcBusy() && ballHit(sim.pos, sim.tool, 0.003);
     const st = machineState(dt);
     if (uiTick) lastScreen = st.screen;
     v3.update(st, dt);
@@ -1218,8 +1434,12 @@
     requestAnimationFrame(frame);
   }
 
+  function atcBusy() { const a = isAuto() && sim.curStep ? sim.curStep.actions[sim.ai] : null; return !!(a && a.type === 'toolchange' && sim.as); }
+
   // ================= 起動 =================
   initProgs();
+  if (firstProbe && installProbeMacros(false)) store.set('mcsim2.cfg', cfg);
+  saveCfg();
   placeStock();
   renderToolTable(); renderOfs(); renderWcs(); renderAlarms();
   setMode(refAll() ? 'MEM' : 'REF');

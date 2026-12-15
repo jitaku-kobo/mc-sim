@@ -251,7 +251,7 @@ body[data-mode=MDI] .editor { flex: 0.6; }
 .cnc-status .alm { color: #ff5a5a; font-weight: 700; animation: blink 1s steps(2) infinite; }
 .cnc-status #stClock { margin-left: auto; color: #6c7a88; }
 @keyframes blink { 50% { opacity: .3; } }
-.softkeys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 3px; background: #161c23; }
+.softkeys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 3px; background: #161c23; }
 .softkeys button { padding: 4px 0; font-size: 11.5px; border-radius: 3px; background: #2a3440; border-color: #3a4655; }
 .softkeys button.on { background: #3a5a80; color: #fff; }
 .cnc-keys { display: flex; justify-content: flex-end; padding: 3px 6px 5px; background: #161c23; }
@@ -328,3 +328,22 @@ body[data-state=run] .viewport { box-shadow: inset 0 0 0 2px #1f8f4c; }
 .lang-seg .lang-ico { color: #9fb3c8; margin-right: 6px; flex: none; }
 .lang-seg button { flex: none; padding: 4px 9px; }
 .lang-seg button:nth-child(2) { border-radius: 6px 0 0 6px; }
+
+/* ---- ワーク座標のキー入力・測定画面（タッチプローブ） ---- */
+.ofs-tbl td.cur input { outline: 2px solid #e8c547; outline-offset: -1px; }
+.key-in { display: flex; gap: 4px; align-items: center; margin-top: 6px; }
+.key-in .cur { color: #e8c547; font-family: var(--mono); font-size: 12px; min-width: 44px; }
+.key-in input { flex: 1; min-width: 0; background: #0f1720; color: #fff; border: 1px solid #3a4655; border-radius: 3px; padding: 2px 6px; font-family: var(--mono); font-size: 12px; }
+.key-in button { padding: 2px 8px; font-size: 12px; }
+.probe-st { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 4px; }
+.led { width: 12px; height: 12px; border-radius: 50%; background: #333; box-shadow: inset 0 0 2px #000; flex: none; }
+.led.ready { background: #2ee05a; box-shadow: 0 0 6px #2ee05a; }
+.led.hit { background: #ff3030; box-shadow: 0 0 8px #ff3030; }
+.meas-tbl td { font-family: var(--mono); font-size: 12px; color: #7cf0a8; text-align: right; padding: 1px 4px; font-variant-numeric: tabular-nums; }
+.meas-tbl tbody th { font-size: 11px; white-space: nowrap; }
+.meas-res { font-family: var(--mono); font-size: 12px; color: #e8c547; margin: 4px 0; min-height: 16px; white-space: pre-wrap; }
+.meas-gen { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12px; margin-bottom: 4px; }
+.meas-gen select, .meas-gen input { background: #0f1720; color: #fff; border: 1px solid #3a4655; border-radius: 3px; font-size: 12px; padding: 1px 3px; }
+.meas-gen input { width: 64px; margin-left: 3px; font-family: var(--mono); }
+.meas-gen select#measType { max-width: 100%; }
+.meas-gen label { display: inline-flex; align-items: center; gap: 2px; }

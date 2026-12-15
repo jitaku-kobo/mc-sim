@@ -187,6 +187,40 @@
       return this.h[Math.round(y / this.dy) * this.W + Math.round(x / this.dx)];
     }
 
+    /** 半径 r の球（中心 cx,cy,cz）が材料に食い込むか（タッチプローブの接触判定）。
+        格子点（輪郭へ寄せた位置）と、隣り合う 2 点を結ぶ線分を「上面の高さまで立つ縦の壁」として調べる。
+        削った壁は格子点が刃の円の縁に乗っているので、格子の細かさ 0.25mm なら誤差は数 µm */
+    ballHits(cx, cy, cz, r) {
+      if (cz - r >= 0) return false;                         // 上面（Z0）より上
+      if (cz + r < -this.sz) return false;
+      const { dx, dy, W, nx, ny, h, ox, oy } = this, m = r + Math.max(dx, dy) * 1.5, r2 = r * r;
+      const ix0 = Math.max(0, Math.floor((cx - m) / dx)), ix1 = Math.min(nx, Math.ceil((cx + m) / dx));
+      const iy0 = Math.max(0, Math.floor((cy - m) / dy)), iy1 = Math.min(ny, Math.ceil((cy + m) / dy));
+      if (ix0 > ix1 || iy0 > iy1) return false;
+      const test = (ax, ay, bx, by, hh) => {
+        const ux = bx - ax, uy = by - ay, L2 = ux * ux + uy * uy;
+        let t = L2 > 0 ? ((cx - ax) * ux + (cy - ay) * uy) / L2 : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const qx = ax + ux * t - cx, qy = ay + uy * t - cy, d2 = qx * qx + qy * qy;
+        return d2 < r2 && hh > cz - Math.sqrt(r2 - d2);
+      };
+      for (let iy = iy0; iy <= iy1; iy++) {
+        for (let ix = ix0; ix <= ix1; ix++) {
+          const i = iy * W + ix, px = ix * dx + ox[i], py = iy * dy + oy[i], hi = h[i];
+          if (test(px, py, px, py, hi)) return true;
+          if (ix < nx) { const j = i + 1; if (test(px, py, (ix + 1) * dx + ox[j], iy * dy + oy[j], Math.min(hi, h[j]))) return true; }
+          if (iy < ny) { const j = i + W; if (test(px, py, ix * dx + ox[j], (iy + 1) * dy + oy[j], Math.min(hi, h[j]))) return true; }
+          if (ix < nx && iy < ny) {   // 4 点とも残っている目は、いちばん低い点の高さの平らな面（上面を当てたときの誤差をなくす）
+            const hm = Math.min(hi, h[i + 1], h[i + W], h[i + W + 1]);
+            const qx = Math.max(ix * dx, Math.min(cx, (ix + 1) * dx)) - cx, qy = Math.max(iy * dy, Math.min(cy, (iy + 1) * dy)) - cy;
+            const d2 = qx * qx + qy * qy;
+            if (d2 < r2 && hm > cz - Math.sqrt(r2 - d2)) return true;
+          }
+        }
+      }
+      return false;
+    }
+
     /** 半径 r の円内で一番高い材料の高さ（ホルダ干渉チェック用） */
     maxHeightIn(x, y, r) {
       const { dx, dy, W, nx, ny, h } = this;

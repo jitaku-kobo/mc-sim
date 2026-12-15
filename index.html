@@ -107,8 +107,44 @@
             <thead><tr><th></th><th>X</th><th>Y</th><th>Z</th></tr></thead>
             <tbody id="wcsBody"></tbody>
           </table>
+          <div class="key-in">
+            <span id="wcsCur" class="cur">G54 X</span>
+            <input id="wcsKey" type="text" spellcheck="false" autocomplete="off" placeholder="例: X0  Z0  X-3." title="キー入力（アドレスを省くとカーソルの軸）">
+            <button id="wcsMeas" title="今の位置がこの値になるように原点を設定（Z は主軸工具の H を引く）">測定</button>
+            <button id="wcsPlus" title="今の値に足す">+入力</button>
+            <button id="wcsInp" title="この値にする">入力</button>
+          </div>
           <div class="row-btns"><button id="btnSetG54" class="mini" title="素材の左手前・上面を G54 の原点にする（芯出し・測定の代わり）">G54 を素材の左手前上面に合わせる</button></div>
-          <p class="note">値は機械座標（ゲージラインの位置）です。Z は「工具長 0 の刃先がワーク上面に来る機械座標」。</p>
+          <p class="note">値は機械座標（ゲージラインの位置）です。Z は「工具長 0 の刃先がワーク上面に来る機械座標」。手動で原点を取るとき：表のセルを選び（カーソル）、工具を面に当てた位置で「X0」などを入れて［測定］。プローブの球を側面に当てたときは半径の分を入れる（左の面に当てたら X-3.）。</p>
+        </div>
+        <div class="scr" id="scrMeas" hidden>
+          <div class="probe-st"><i id="probeLed" class="led"></i><span id="probeState">—</span></div>
+          <table class="ofs-tbl meas-tbl">
+            <thead><tr><th></th><th>X</th><th>Y</th><th>Z</th></tr></thead>
+            <tbody>
+              <tr><th title="最後にプローブが触れた位置（機械座標）">接触 機械</th><td id="skMx">—</td><td id="skMy">—</td><td id="skMz">—</td></tr>
+              <tr><th title="G31 で止まった位置（ワーク座標）">#5061〜</th><td id="skWx">—</td><td id="skWy">—</td><td id="skWz">—</td></tr>
+            </tbody>
+          </table>
+          <div class="meas-res" id="measRes"></div>
+          <div class="meas-gen">
+            <select id="measType">
+              <option value="z">上面 Z（真下を測る）</option>
+              <option value="xp">X 面：左の面（+X 方向へ当てる）</option>
+              <option value="xm">X 面：右の面（−X 方向へ当てる）</option>
+              <option value="yp">Y 面：手前の面（+Y 方向へ当てる）</option>
+              <option value="ym">Y 面：奥の面（−Y 方向へ当てる）</option>
+              <option value="bore">穴の中心と径</option>
+              <option value="boss">ボスの中心と径</option>
+              <option value="corner">外側の角（左手前）</option>
+            </select>
+            <label><span id="measVLabel">面の位置</span><input id="measV" type="number" step="0.001" value="0"></label>
+            <label>深さ Z<input id="measZ" type="number" step="0.1" value="-5"></label>
+            <label>設定先<select id="measWcs"><option value="1">G54</option><option value="2">G55</option><option value="3">G56</option><option value="4">G57</option><option value="5">G58</option><option value="6">G59</option><option value="">設定しない</option></select></label>
+            <button id="btnMeasMdi" class="mini" title="この測定の G65 のブロックを MDI に入れる（サイクルスタートで実行）">MDI に入れる</button>
+          </div>
+          <div class="row-btns"><button id="btnProbeMacros" class="mini" title="プログラム一覧に O9701〜O9707 を入れ直す">測定マクロ O9701〜O9707 を入れ直す</button></div>
+          <p class="note">手順：T20 M06 でプローブを付け、ジョグ・ハンドルで測る面の近くへ（側面・穴・ボスは深さまで下げなくてよい種類もあります）→ 種類を選んで［MDI に入れる］→ 扉を閉めて［サイクルスタート］。設定先を選ぶと、面は「面の位置」の値に、穴・ボスは中心が X0 Y0 に、角は「角 X=Y」の値になるよう原点を書き換えます。LED は緑＝待機、赤＝接触。</p>
         </div>
         <div class="scr" id="scrAlm" hidden>
           <ul id="almList" class="alm-list"></ul>
@@ -127,6 +163,7 @@
         <button data-scr="scrOfs">工具補正</button>
         <button data-scr="scrWcs">ワーク座標</button>
         <button data-scr="scrMag">マガジン</button>
+        <button data-scr="scrMeas">プローブ</button>
         <button data-scr="scrAlm">アラーム</button>
       </div>
       <div class="cnc-keys"><button id="btnReset" class="reset-key">RESET</button></div>
@@ -254,6 +291,12 @@
       <li>アラームは CNC 画面の［アラーム］に出ます。原因を直して［RESET］。</li>
       <li>工具経路（早送り＝橙の点線、切削送り＝水色）は、3D 画面右の［経路］ボタンかキー <b>P</b> で表示・非表示を切り替えます。</li>
     </ol>
+    <h3>タッチプローブで原点を取る</h3>
+    <ol>
+      <li><b>手動</b>：<code>T20 M6</code> でプローブを付け、ジョグ・ハンドルで面に当てます（触れると軸が止まり、LED が赤）。CNC 画面［ワーク座標］で G5□ の軸のセルを選び、<code>X-3.</code>（球の半径の分）や <code>Z0</code> を入れて［測定］。</li>
+      <li><b>プログラム</b>：測定マクロ <code>G65 P9702 Z0. S1</code>（片面）、<code>P9703</code>（穴）、<code>P9704</code>（ボス）、<code>P9705</code>（外側の角）。CNC 画面［プローブ］で種類を選ぶと MDI に入れられます。中身は G31（スキップ）とマクロで書いてあり、一覧の O9701〜O9707 で読めます。</li>
+      <li>サンプル「タッチプローブ：…」に、測ってから加工する例と、加工した穴を測る例があります。</li>
+    </ol>
     <h3>プログラム</h3>
     <p>左上の一覧で O 番号ごとに何本でも持てます（［新規］［コピー］［削除］）。選んでいるものがメモリ運転の対象です。サンプル・ファイルを読み込むと一覧に追加されます。M98 P□□□□ で一覧の別のプログラムを呼べます。</p>
     <p>使える G・M コードは上の［G/M コード］ボタンで見られます。</p>
@@ -261,7 +304,8 @@
     <ul class="note-list">
       <li>アラーム番号は FANUC 系に似せたものです（PS・OT など）。「SIM」が付くものは衝突などシミュレータ独自の検出です。</li>
       <li>工具径補正は、外側のかどを円弧でつなぎ、スタートアップ・キャンセルは直線（タイプA 相当）で計算します。</li>
-      <li>切削送りの加減速・先読みは省略（早送りだけ台形の加減速）。G66、G68、G10 などは未対応です。カスタムマクロ（G65）は先読みで計算します。</li>
+      <li>切削送りの加減速・先読みは省略（早送りだけ台形の加減速）。G66、G68 などは未対応です。カスタムマクロ（G65）は先読みで計算します。G31 の結果は、運転中に実際の素材で確かめ、予測と違えばそこから計算し直します。</li>
+      <li>タッチプローブは主軸に付けるだけで有効（実機の電源 ON の M コードは省略）。球は真球で、触れた位置ちょうどで止まります（実機のプリトラベル・行き過ぎは省略）。測定の誤差は格子の細かさで数 µm です。測定マクロ O9701〜O9707 はこのシミュレータ独自のものです。</li>
       <li>素材は「上面の高さ」だけを持つ方式のため、横穴・アンダーカットは表現できません。</li>
     </ul>
   </div>
@@ -279,7 +323,9 @@
       <tr><th>G04</th><td>ドウェル（P ミリ秒 または X 秒）</td></tr>
       <tr><th>G17 / G18 / G19</th><td>平面選択 XY / ZX / YZ</td></tr>
       <tr><th>G20 / G21</th><td>インチ / ミリ</td></tr>
+      <tr><th>G10 L2 P X Y Z</th><td>ワーク座標の設定（P1〜6 ＝ G54〜G59。G91 なら加算）。L10/L11/L12/L13 P R で工具補正（H 形状・H 摩耗・D 形状・D 摩耗）</td></tr>
       <tr><th>G28</th><td>中間点を経由してリファレンス点（機械原点）へ（例: G91 G28 Z0.）</td></tr>
+      <tr><th>G31</th><td>スキップ（タッチプローブが触れたら止まって次のブロックへ。止まった位置は #5061〜#5063。触れなければ終点まで）</td></tr>
       <tr><th>G40</th><td>工具径補正 取消し</td></tr>
       <tr><th>G41 / G42 D</th><td>工具径補正 左 / 右（G17 平面。D は補正画面の番号）</td></tr>
       <tr><th>G43 / G44 H</th><td>工具長補正 ＋ / −（H は補正画面の番号）</td></tr>
@@ -317,6 +363,10 @@
       <tr><th>#100〜#199</th><td>コモン変数（運転ごとに空に戻る）</td></tr>
       <tr><th>#500〜#999</th><td>保持型コモン変数（ブラウザに保存）</td></tr>
       <tr><th>#5001〜#5003 / #5021〜#5023</th><td>今のワーク座標 / 機械座標（読むだけ）</td></tr>
+      <tr><th>#5061〜#5063</th><td>G31 で止まった位置（ワーク座標）</td></tr>
+      <tr><th>#5221〜#5323</th><td>ワーク座標 G54〜G59 の X Y Z（#5221 = G54 X、20 番ずつ。書き込むと画面の値も変わる）</td></tr>
+      <tr><th>#2001〜#2800</th><td>工具補正（#2001〜 H 摩耗、#2201〜 H 形状、#2401〜 D 摩耗、#2601〜 D 形状。#10001〜#13999 も同じ）</td></tr>
+      <tr><th>G65 P9701〜P9705</th><td>測定マクロ（保護移動・片面・穴・ボス・外側の角）。結果は #130〜#133。S1〜S6 で G54〜G59 を書き換え</td></tr>
       <tr><th>#4001〜#4120</th><td>モーダル情報（#4001 G00〜03、#4003 G90/91、#4014 G54〜、#4109 F、#4111 H、#4119 S、#4120 T など）</td></tr>
       <tr><th>#3000 = n (文)</th><td>アラーム MC3000+n で止める</td></tr>
       <tr><th>#3006 = 1 (文)</th><td>メッセージを出して止める（サイクルスタートで再開）</td></tr>
@@ -334,7 +384,7 @@
       <tr><th>( ) / ;</th><td>コメント（( ) の入れ子はできません）</td></tr>
       <tr><th>/（行の先頭）</th><td>ブロックスキップ（スイッチ ON のとき読み飛ばす）</td></tr>
     </table>
-    <p class="note">マクロはプログラム全体を先読みして計算するので、#5021 などは「その時点の指令位置」です。未対応：G66 モーダル呼び出し、G10、G15/G16 極座標、G51 スケーリング、G68 座標回転、G41/G42 の G18/G19 平面。数値は小数点の有無にかかわらず mm として扱います。</p>
+    <p class="note">マクロはプログラム全体を先読みして計算するので、#5021 などは「その時点の指令位置」です。未対応：G66 モーダル呼び出し、G15/G16 極座標、G51 スケーリング、G68 座標回転、G41/G42 の G18/G19 平面。数値は小数点の有無にかかわらず mm として扱います。</p>
   </div>
 </div>
 
@@ -349,7 +399,7 @@ window.THREE = THREE;
 window.OrbitControls = OrbitControls;
 window.RoomEnvironment = RoomEnvironment;
 // 自作のファイルは普通の <script> で順に読む（file:// で開いても動くように）
-const files = ['js/samples.js', 'js/gcode.js', 'js/stock.js', 'js/machine.js', 'js/app.js'];
+const files = ['js/samples.js', 'js/gcode.js', 'js/stock.js', 'js/machine.js', 'js/probe.js', 'js/app.js'];
 (function next(i) {
   if (i >= files.length) { document.getElementById('loading').remove(); return; }
   const s = document.createElement('script');

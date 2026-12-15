@@ -83,7 +83,6 @@ window.I18N_DICT = {
   'G54 を素材の左手前上面に合わせる': ['Set G54 to front-left top of stock', '将 G54 设在毛坯左前上表面'],
   '素材の左手前・上面を G54 の原点にする（芯出し・測定の代わり）': ['Use the front-left top corner of the stock as the G54 origin (instead of probing)', '以毛坯左前上表面为 G54 原点（代替找正・测量）'],
   'G54 を素材の左手前・上面に合わせました（X{0} Y{1} Z{2}）': ['G54 set to the front-left top of the stock (X{0} Y{1} Z{2})', 'G54 已设在毛坯左前上表面（X{0} Y{1} Z{2}）'],
-  '値は機械座標（ゲージラインの位置）です。Z は「工具長 0 の刃先がワーク上面に来る機械座標」。': ['Values are machine coordinates (gauge line position). Z is the machine coordinate at which a zero-length tool tip touches the top of the workpiece.', '数值为机械坐标（基准线位置）。Z 为“刀长为 0 的刀尖到达工件上表面时的机械坐标”。'],
   'ポット': ['Pot', '刀套'],
   '工具': ['Tool', '刀具'],
   '種類': ['Type', '类型'],
@@ -208,9 +207,6 @@ window.I18N_DICT = {
   '工具径補正は、外側のかどを円弧でつなぎ、スタートアップ・キャンセルは直線（タイプA 相当）で計算します。':
     ['Cutter radius compensation joins outer corners with arcs; start-up and cancel are computed as straight moves (equivalent to type A).',
      '刀具半径补偿在外侧拐角用圆弧连接，建立・取消按直线（相当于 A 型）计算。'],
-  '切削送りの加減速・先読みは省略（早送りだけ台形の加減速）。G66、G68、G10 などは未対応です。カスタムマクロ（G65）は先読みで計算します。':
-    ['Acceleration and look-ahead for cutting feed are omitted (trapezoidal acceleration for rapid only). G66, G68, G10, etc. are not supported. Custom macros (G65) are evaluated by reading ahead.',
-     '省略切削进给的加减速和预读（仅快移为梯形加减速）。不支持 G66、G68、G10 等。用户宏（G65）通过预读计算。'],
   '素材は「上面の高さ」だけを持つ方式のため、横穴・アンダーカットは表現できません。':
     ['The stock only stores the height of its top surface, so side holes and undercuts cannot be represented.',
      '毛坯仅记录“上表面高度”，因此无法表现横孔・底切。'],
@@ -282,9 +278,6 @@ window.I18N_DICT = {
   'コメント（( ) の入れ子はできません）': ['Comment (( ) cannot be nested)', '注释（( ) 不可嵌套）'],
   '/（行の先頭）': ['/ (at line start)', '/（行首）'],
   'ブロックスキップ（スイッチ ON のとき読み飛ばす）': ['Block skip (skipped when the switch is ON)', '跳段（开关 ON 时跳过）'],
-  'マクロはプログラム全体を先読みして計算するので、#5021 などは「その時点の指令位置」です。未対応：G66 モーダル呼び出し、G10、G15/G16 極座標、G51 スケーリング、G68 座標回転、G41/G42 の G18/G19 平面。数値は小数点の有無にかかわらず mm として扱います。':
-    ['Macros are evaluated by reading the whole program ahead, so #5021 etc. give the commanded position at that point. Not supported: G66 modal call, G10, G15/G16 polar coordinates, G51 scaling, G68 rotation, G41/G42 in the G18/G19 planes. Numbers are treated as mm with or without a decimal point.',
-     '宏通过预读整个程序计算，因此 #5021 等为“该时刻的指令位置”。不支持：G66 模态调用、G10、G15/G16 极坐标、G51 缩放、G68 坐标旋转、G18/G19 平面的 G41/G42。数值无论有无小数点均按 mm 处理。'],
 
   // ===== 運転・メッセージ =====
   'アラーム: ': ['Alarm: ', '报警: '],
@@ -454,4 +447,254 @@ window.I18N_DICT = {
   'PS0033 工具径補正の交点が求まりません': ['PS0033 No intersection found in cutter compensation', 'PS0033 刀具半径补偿无法求得交点'],
   'PS0041 工具径補正で干渉（補正すると経路が逆向きになり、削り込みます）': ['PS0041 Interference in cutter compensation (the path reverses and would over-cut)', 'PS0041 刀具半径补偿干涉（补偿后路径反向，将会过切）'],
   'PS0041 工具径補正で干渉（円弧が短すぎて補正できません）': ['PS0041 Interference in cutter compensation (arc too short to compensate)', 'PS0041 刀具半径补偿干涉（圆弧过短无法补偿）'],
+  // ===== タッチプローブ・G31・G10 =====
+  '<b>手動</b>：<code>T20 M6</code> でプローブを付け、ジョグ・ハンドルで面に当てます（触れると軸が止まり、LED が赤）。CNC 画面［ワーク座標］で G5□ の軸のセルを選び、<code>X-3.</code>（球の半径の分）や <code>Z0</code> を入れて［測定］。':
+    ['<b>Manual</b>: mount the probe with <code>T20 M6</code> and touch the face with Jog or Handle (the axis stops on contact and the LED turns red). On the CNC [WORK] screen select the axis cell of G5□, enter <code>X-3.</code> (the ball radius) or <code>Z0</code>, then [Measure].',
+     '<b>手动</b>：用 <code>T20 M6</code> 装上测头，用点动・手轮碰触工件面（接触后轴停止，LED 变红）。在 CNC 画面［工件坐标］选择 G5□ 的轴单元格，输入 <code>X-3.</code>（球半径）或 <code>Z0</code> 后按［测量］。'],
+  '<b>プログラム</b>：測定マクロ <code>G65 P9702 Z0. S1</code>（片面）、<code>P9703</code>（穴）、<code>P9704</code>（ボス）、<code>P9705</code>（外側の角）。CNC 画面［プローブ］で種類を選ぶと MDI に入れられます。中身は G31（スキップ）とマクロで書いてあり、一覧の O9701〜O9707 で読めます。':
+    ['<b>Program</b>: probing macros <code>G65 P9702 Z0. S1</code> (single surface), <code>P9703</code> (bore), <code>P9704</code> (boss), <code>P9705</code> (outside corner). On the CNC [PROBE] screen, choose a type to put it into MDI. They are written with G31 (skip) and macro statements; read them as O9701–O9707 in the list.',
+     '<b>程序</b>：测量宏 <code>G65 P9702 Z0. S1</code>（单面）、<code>P9703</code>（孔）、<code>P9704</code>（凸台）、<code>P9705</code>（外角）。在 CNC 画面［测头］选择种类即可放入 MDI。宏由 G31（跳跃）和宏语句编写，可在列表的 O9701〜O9707 中查看。'],
+  '切削送りの加減速・先読みは省略（早送りだけ台形の加減速）。G66、G68 などは未対応です。カスタムマクロ（G65）は先読みで計算します。G31 の結果は、運転中に実際の素材で確かめ、予測と違えばそこから計算し直します。':
+    ['Acceleration and look-ahead for cutting feed are omitted (trapezoidal acceleration for rapid only). G66, G68, etc. are not supported. Custom macros (G65) are evaluated by reading ahead. G31 results are checked against the actual stock during operation, and the program is recomputed from there if they differ from the prediction.',
+     '省略切削进给的加减速和预读（仅快移为梯形加减速）。不支持 G66、G68 等。用户宏（G65）通过预读计算。G31 的结果在运行中按实际毛坯确认，与预测不同时从该处重新计算。'],
+  'タッチプローブは主軸に付けるだけで有効（実機の電源 ON の M コードは省略）。球は真球で、触れた位置ちょうどで止まります（実機のプリトラベル・行き過ぎは省略）。測定の誤差は格子の細かさで数 µm です。測定マクロ O9701〜O9707 はこのシミュレータ独自のものです。':
+    ['The touch probe is active as soon as it is in the spindle (the M code that switches a real probe on is omitted). The ball is a perfect sphere and stops exactly at the contact point (pre-travel and overshoot of a real probe are omitted). Measuring error is a few µm due to the grid size. Probing macros O9701–O9707 are specific to this simulator.',
+     '测头装到主轴上即生效（省略实机中开启测头的 M 代码）。测球为理想球体，在接触位置准确停止（省略实机的预行程・过冲）。测量误差因网格精度约为几 µm。测量宏 O9701〜O9707 为本模拟器自有。'],
+  '値は機械座標（ゲージラインの位置）です。Z は「工具長 0 の刃先がワーク上面に来る機械座標」。手動で原点を取るとき：表のセルを選び（カーソル）、工具を面に当てた位置で「X0」などを入れて［測定］。プローブの球を側面に当てたときは半径の分を入れる（左の面に当てたら X-3.）。':
+    ['Values are machine coordinates (gauge line position). Z is "the machine coordinate where a zero-length tool tip reaches the top of the work". To set the origin manually: select a cell (cursor), touch the face with the tool, enter e.g. "X0" and press [Measure]. When the probe ball touches a side face, enter the radius (X-3. when touching the left face).',
+     '数值为机械坐标（刀柄基准线位置）。Z 为“长度为 0 的刀尖到达工件上表面时的机械坐标”。手动设定原点：选择单元格（光标），在刀具碰到工件面的位置输入“X0”等后按［测量］。用测球碰侧面时输入球半径（碰左侧面输入 X-3.）。'],
+  '手順：T20 M06 でプローブを付け、ジョグ・ハンドルで測る面の近くへ（側面・穴・ボスは深さまで下げなくてよい種類もあります）→ 種類を選んで［MDI に入れる］→ 扉を閉めて［サイクルスタート］。設定先を選ぶと、面は「面の位置」の値に、穴・ボスは中心が X0 Y0 に、角は「角 X=Y」の値になるよう原点を書き換えます。LED は緑＝待機、赤＝接触。':
+    ['Steps: mount the probe with T20 M06 and move it near the face with Jog/Handle (some types do not need lowering to depth) → choose a type and [To MDI] → close the door and [Cycle Start]. With a target set, the origin is rewritten so that a face becomes the "Face pos." value, a bore/boss center becomes X0 Y0, and a corner becomes the "Corner X=Y" value. LED: green = ready, red = contact.',
+     '步骤：用 T20 M06 装上测头，用点动・手轮移到被测面附近（有些种类不必下降到测量深度）→ 选择种类后按［放入 MDI］→ 关门后按［循环启动］。选择设定对象后，单面设为“面位置”的值，孔・凸台的中心设为 X0 Y0，外角设为“角 X=Y”的值。LED 绿＝待机，红＝接触。'],
+  'ワーク座標の設定（P1〜6 ＝ G54〜G59。G91 なら加算）。L10/L11/L12/L13 P R で工具補正（H 形状・H 摩耗・D 形状・D 摩耗）':
+    ['Set work offsets (P1–6 = G54–G59; added in G91). L10/L11/L12/L13 P R set tool offsets (H geometry, H wear, D geometry, D wear)',
+     '设定工件坐标（P1〜6 ＝ G54〜G59，G91 时为增量）。L10/L11/L12/L13 P R 设定刀补（H 形状・H 磨损・D 形状・D 磨损）'],
+  '工具補正（#2001〜 H 摩耗、#2201〜 H 形状、#2401〜 D 摩耗、#2601〜 D 形状。#10001〜#13999 も同じ）':
+    ['Tool offsets (#2001– H wear, #2201– H geometry, #2401– D wear, #2601– D geometry; also #10001–#13999)',
+     '刀补（#2001〜 H 磨损、#2201〜 H 形状、#2401〜 D 磨损、#2601〜 D 形状。#10001〜#13999 同样）'],
+  'マクロはプログラム全体を先読みして計算するので、#5021 などは「その時点の指令位置」です。未対応：G66 モーダル呼び出し、G15/G16 極座標、G51 スケーリング、G68 座標回転、G41/G42 の G18/G19 平面。数値は小数点の有無にかかわらず mm として扱います。':
+    ['Macros are evaluated by reading the whole program ahead, so #5021 etc. give the commanded position at that point. Not supported: G66 modal call, G15/G16 polar coordinates, G51 scaling, G68 rotation, G41/G42 in the G18/G19 planes. Numbers are treated as mm with or without a decimal point.',
+     '宏通过预读整个程序计算，因此 #5021 等为“该时刻的指令位置”。不支持：G66 模态调用、G15/G16 极坐标、G51 缩放、G68 坐标旋转、G18/G19 平面的 G41/G42。数值无论有无小数点均按 mm 处理。'],
+  'タッチプローブで原点を取る':
+    ['Setting the origin with the touch probe',
+     '用测头设定原点'],
+  'サンプル「タッチプローブ：…」に、測ってから加工する例と、加工した穴を測る例があります。':
+    ['The "Touch probe: …" samples show measuring before machining and measuring a machined bore.',
+     '示例“测头：…”中有先测量再加工的例子和测量已加工孔的例子。'],
+  '測定':
+    ['Measure',
+     '测量'],
+  'プローブ':
+    ['PROBE',
+     '测头'],
+  '+入力':
+    ['+Input',
+     '+输入'],
+  '入力':
+    ['Input',
+     '输入'],
+  '接触 機械':
+    ['Contact mach.',
+     '接触 机械'],
+  '上面 Z（真下を測る）':
+    ['Top face Z (straight down)',
+     '上表面 Z（向正下方测量）'],
+  'X 面：左の面（+X 方向へ当てる）':
+    ['X face: left face (touch toward +X)',
+     'X 面：左侧面（向 +X 方向碰触）'],
+  'X 面：右の面（−X 方向へ当てる）':
+    ['X face: right face (touch toward −X)',
+     'X 面：右侧面（向 −X 方向碰触）'],
+  'Y 面：手前の面（+Y 方向へ当てる）':
+    ['Y face: front face (touch toward +Y)',
+     'Y 面：前侧面（向 +Y 方向碰触）'],
+  'Y 面：奥の面（−Y 方向へ当てる）':
+    ['Y face: back face (touch toward −Y)',
+     'Y 面：后侧面（向 −Y 方向碰触）'],
+  '穴の中心と径':
+    ['Bore center and dia.',
+     '孔的中心和直径'],
+  'ボスの中心と径':
+    ['Boss center and dia.',
+     '凸台的中心和直径'],
+  '外側の角（左手前）':
+    ['Outside corner (front left)',
+     '外角（左前）'],
+  '面の位置':
+    ['Face pos.',
+     '面位置'],
+  '深さ Z':
+    ['Depth Z',
+     '深度 Z'],
+  '設定先':
+    ['Set to',
+     '设定到'],
+  '設定しない':
+    ['Do not set',
+     '不设定'],
+  'MDI に入れる':
+    ['To MDI',
+     '放入 MDI'],
+  '測定マクロ O9701〜O9707 を入れ直す':
+    ['Reinstall probing macros O9701–O9707',
+     '重新装入测量宏 O9701〜O9707'],
+  'スキップ（タッチプローブが触れたら止まって次のブロックへ。止まった位置は #5061〜#5063。触れなければ終点まで）':
+    ['Skip (stops when the touch probe makes contact and goes to the next block; the stop position is in #5061–#5063; without contact it moves to the end point)',
+     '跳跃（测头接触后停止并转到下一程序段。停止位置在 #5061〜#5063。未接触则移动到终点）'],
+  'G31 で止まった位置（ワーク座標）':
+    ['Position where G31 stopped (work coordinates)',
+     'G31 停止的位置（工件坐标）'],
+  'ワーク座標 G54〜G59 の X Y Z（#5221 = G54 X、20 番ずつ。書き込むと画面の値も変わる）':
+    ['X Y Z of work offsets G54–G59 (#5221 = G54 X, steps of 20; writing also changes the screen values)',
+     '工件坐标 G54〜G59 的 X Y Z（#5221 = G54 X，每 20 号一组。写入后画面值也会改变）'],
+  '測定マクロ（保護移動・片面・穴・ボス・外側の角）。結果は #130〜#133。S1〜S6 で G54〜G59 を書き換え':
+    ['Probing macros (protected move, single surface, bore, boss, outside corner). Results in #130–#133. S1–S6 rewrites G54–G59',
+     '测量宏（保护移动・单面・孔・凸台・外角）。结果在 #130〜#133。S1〜S6 改写 G54〜G59'],
+  'キー入力（アドレスを省くとカーソルの軸）':
+    ['Key input (without an address, the cursor axis is used)',
+     '键入（省略地址时为光标所在轴）'],
+  '例: X0  Z0  X-3.':
+    ['e.g. X0  Z0  X-3.',
+     '例: X0  Z0  X-3.'],
+  '今の位置がこの値になるように原点を設定（Z は主軸工具の H を引く）':
+    ['Set the origin so that the current position becomes this value (Z subtracts H of the spindle tool)',
+     '设定原点使当前位置成为该值（Z 减去主轴刀具的 H）'],
+  '今の値に足す':
+    ['Add to the current value',
+     '加到当前值'],
+  'この値にする':
+    ['Set this value',
+     '设为该值'],
+  '最後にプローブが触れた位置（機械座標）':
+    ['Last position where the probe made contact (machine coordinates)',
+     '测头最后接触的位置（机械坐标）'],
+  'この測定の G65 のブロックを MDI に入れる（サイクルスタートで実行）':
+    ['Put the G65 block for this measurement into MDI (run with Cycle Start)',
+     '将此测量的 G65 程序段放入 MDI（按循环启动执行）'],
+  'プログラム一覧に O9701〜O9707 を入れ直す':
+    ['Reinstall O9701–O9707 in the program list',
+     '在程序列表中重新装入 O9701〜O9707'],
+  'タッチプローブ':
+    ['Touch probe',
+     '测头'],
+  'SIM タッチプローブを付けたまま主軸を回そうとしました（プローブに M03/M04 は使えません）':
+    ['SIM Tried to rotate the spindle with the touch probe mounted (M03/M04 cannot be used with the probe)',
+     'SIM 装着测头时试图旋转主轴（测头不能使用 M03/M04）'],
+  'ワーク座標 G{0} の {1} を {2} にしました':
+    ['Work offset G{0} {1} set to {2}',
+     '工件坐标 G{0} 的 {1} 已设为 {2}'],
+  'SIM プローブの本体が材料に衝突しました（下げすぎ。スタイラスの長さは {0}mm）':
+    ['SIM The probe body collided with the stock (too low; stylus length is {0} mm)',
+     'SIM 测头本体与毛坯碰撞（下降过多。测针长度为 {0}mm）'],
+  'SIM プローブの本体がバイスの口金に衝突しました':
+    ['SIM The probe body collided with the vise jaw',
+     'SIM 测头本体与虎钳钳口碰撞'],
+  'プローブが接触しました — 軸を止めました（機械座標 X{0} Y{1} Z{2}）':
+    ['Probe contact — axis stopped (machine X{0} Y{1} Z{2})',
+     '测头接触 — 轴已停止（机械坐标 X{0} Y{1} Z{2}）'],
+  'SIM G31 以外の移動でプローブが当たりました（スタイラス破損のおそれ。当てる移動は G31 か測定マクロで）':
+    ['SIM The probe made contact in a move other than G31 (stylus may break; touch with G31 or a probing macro)',
+     'SIM 在 G31 以外的移动中测头碰到工件（测针可能损坏。碰触请用 G31 或测量宏）'],
+  'SIM G31 の結果でプログラムを計算し直せませんでした':
+    ['SIM Could not recompute the program with the G31 result',
+     'SIM 无法用 G31 的结果重新计算程序'],
+  'タッチプローブが付いているので主軸は回せません':
+    ['The spindle cannot rotate with the touch probe mounted',
+     '装着测头时主轴不能旋转'],
+  'キー入力が読めません（例: X0  Z0  X-3.）':
+    ['Cannot read the key input (e.g. X0  Z0  X-3.)',
+     '无法读取键入（例: X0  Z0  X-3.）'],
+  '運転中はワーク座標を変えられません（RESET してから）':
+    ['Work offsets cannot be changed during operation (RESET first)',
+     '运行中不能更改工件坐标（请先 RESET）'],
+  '主軸の工具 T{0} の H{1} が 0 です（工具長を入れてから測定）':
+    ['H{1} of spindle tool T{0} is 0 (enter the tool length before measuring)',
+     '主轴刀具 T{0} 的 H{1} 为 0（请先输入刀长再测量）'],
+  'G{0} {1}: {2} → {3}（{4}）':
+    ['G{0} {1}: {2} → {3} ({4})',
+     'G{0} {1}: {2} → {3}（{4}）'],
+  ' 今の位置がワーク座標 {0}{1} になりました':
+    [' The current position is now work {0}{1}',
+     ' 当前位置现为工件坐标 {0}{1}'],
+  'T{0} タッチプローブ　球 φ{1}（D{2} = {3}）　{4}':
+    ['T{0} Touch probe  ball φ{1} (D{2} = {3})  {4}',
+     'T{0} 测头　测球 φ{1}（D{2} = {3}）　{4}'],
+  '接触中':
+    ['contact',
+     '接触中'],
+  '待機':
+    ['ready',
+     '待机'],
+  '主軸にプローブがありません（T{0} M06 で付けます）':
+    ['No probe in the spindle (mount it with T{0} M06)',
+     '主轴上没有测头（用 T{0} M06 装上）'],
+  '工具表にタッチプローブがありません（工具表で種類を「タッチプローブ」に）':
+    ['No touch probe in the tool table (set a tool type to "Touch probe")',
+     '刀具表中没有测头（在刀具表中将种类设为“测头”）'],
+  '結果 #130 {0}  #131 {1}\n     #132 {2}  #133 {3}':
+    ['Result #130 {0}  #131 {1}\n       #132 {2}  #133 {3}',
+     '结果 #130 {0}  #131 {1}\n     #132 {2}  #133 {3}'],
+  '穴径 D':
+    ['Bore dia. D',
+     '孔径 D'],
+  'ボス径 D':
+    ['Boss dia. D',
+     '凸台径 D'],
+  '角 X=Y':
+    ['Corner X=Y',
+     '角 X=Y'],
+  '先に T{0} M06 でプローブを主軸に付けて、測る所の近くへ動かしてください':
+    ['First mount the probe with T{0} M06 and move it near the place to measure',
+     '请先用 T{0} M06 将测头装到主轴上，并移到被测位置附近'],
+  '工具表にタッチプローブがありません':
+    ['No touch probe in the tool table',
+     '刀具表中没有测头'],
+  '運転中は入れられません（RESET してから）':
+    ['Cannot insert during operation (RESET first)',
+     '运行中不能放入（请先 RESET）'],
+  'MDI に入れました: {0}　（扉を閉めて［サイクルスタート］）':
+    ['Put into MDI: {0}  (close the door and [Cycle Start])',
+     '已放入 MDI: {0}　（关门后按［循环启动］）'],
+  'プログラム一覧の O9701〜O9707 を、元の測定マクロで上書きします。よろしいですか？':
+    ['Overwrite O9701–O9707 in the program list with the original probing macros?',
+     '用原始测量宏覆盖程序列表中的 O9701〜O9707，可以吗？'],
+  '測定マクロ O9701〜O9707 を入れ直しました':
+    ['Reinstalled probing macros O9701–O9707',
+     '已重新装入测量宏 O9701〜O9707'],
+  '測定（タッチプローブ）':
+    ['Probe (touch probe)',
+     '测量（测头）'],
+  'G31 の測定結果しだいで「MC{0} {1}」になります（ここから先は運転時に実際の素材で計算）':
+    ['Depending on the G31 result this may become "MC{0} {1}" (from here on it is computed with the actual stock during operation)',
+     '根据 G31 的测量结果可能出现“MC{0} {1}”（此后在运行时按实际毛坯计算）'],
+  'PS0032 G10 L2 の P は 1〜6（G54〜G59）です':
+    ['PS0032 P of G10 L2 must be 1–6 (G54–G59)',
+     'PS0032 G10 L2 的 P 为 1〜6（G54〜G59）'],
+  'PS0032 G10 L{0} の P は 1〜99 です':
+    ['PS0032 P of G10 L{0} must be 1–99',
+     'PS0032 G10 L{0} 的 P 为 1〜99'],
+  'G10 L{0} に補正量 R がありません':
+    ['G10 L{0} has no offset value R',
+     'G10 L{0} 没有补偿量 R'],
+  'G10 の工具補正はこの画面では使えません':
+    ['G10 tool offsets cannot be used here',
+     '此处不能使用 G10 刀补'],
+  'PS0032 G10 の L{0} は未対応です（L2、L10〜L13 が使えます）':
+    ['PS0032 G10 L{0} is not supported (L2 and L10–L13 can be used)',
+     'PS0032 不支持 G10 的 L{0}（可用 L2、L10〜L13）'],
+  'PS0035 工具径補正中（G41/G42）は G31 を使えません':
+    ['PS0035 G31 cannot be used during cutter compensation (G41/G42)',
+     'PS0035 刀具半径补偿中（G41/G42）不能使用 G31'],
+  'G31 に移動の指令がありません':
+    ['G31 has no axis command',
+     'G31 没有移动指令'],
+  'G31：主軸の工具がタッチプローブではありません（スキップ信号が入らず終点まで動きます）':
+    ['G31: the spindle tool is not a touch probe (no skip signal; it moves to the end point)',
+     'G31：主轴刀具不是测头（没有跳跃信号，将移动到终点）'],
+  'タッチプローブ：G54 を測ってから加工（上面＋左手前の角）':
+    ['Touch probe: measure G54, then machine (top + front-left corner)',
+     '测头：测量 G54 后加工（上表面＋左前角）'],
+  'タッチプローブ：加工した穴の中心と径を測る（機内計測）':
+    ['Touch probe: measure center and dia. of a machined bore (in-process)',
+     '测头：测量已加工孔的中心和直径（机内测量）'],
 };
