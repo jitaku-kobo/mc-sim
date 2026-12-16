@@ -704,4 +704,449 @@ window.I18N_DICT = {
   '幅 W': ['Width W', '宽度 W'],
   '径・幅は 0 より大きい値を入れてください': ['Enter a diameter/width greater than 0', '直径・宽度请输入大于 0 的值'],
   'タッチプローブ：ワーク寸法を変数で（中心・上面を原点に、幅を確認）': ['Touch probe: work size in variables (center/top as origin, check widths)', '测头：用变量指定工件尺寸（以中心・上表面为原点，确认宽度）'],
+  // ===== プローブ画面（ボタン測定・測定プログラム）・状態の保存 =====
+  'タッチプローブで原点を取る・測る':
+    ['Setting the origin and measuring with the touch probe',
+     '用测头设定原点・测量'],
+  'やり方は 4 通りあります。A はボタンだけで試せます。実機と同じ練習は B（測定プログラムを走らせる）です。':
+    ['There are 4 ways. A can be tried with buttons only. B (running a measuring program) is the same practice as on a real machine.',
+     '共有 4 种方法。A 只需按钮即可尝试。与实机相同的练习是 B（运行测量程序）。'],
+  '<b>A. ［プローブ］画面のボタンで測る</b>':
+    ['<b>A. Measure with the buttons on the [PROBE] screen</b>',
+     '<b>A. 用［测头］画面的按钮测量</b>'],
+  'CNC 画面の下の［プローブ］を押し、［プローブを付ける］（扉は閉めておく。T20 M06 が動きます）。':
+    ['Press [PROBE] under the CNC screen, then [Mount probe] (keep the door closed; T20 M06 runs).',
+     '按 CNC 画面下方的［测头］，再按［装上测头］（门要关好。会执行 T20 M06）。'],
+  '<b>1 測るもの</b>を選ぶと、図と説明が出ます（上面・左右前後の面・外側の角・穴・ボス・幅・溝）。':
+    ['Choose <b>1 What to measure</b> to see a figure and explanation (top, left/right/front/back faces, outside corner, bore, boss, width, slot).',
+     '选择<b>1 测量对象</b>后会显示图和说明（上表面・左右前后面・外角・孔・凸台・宽度・槽）。'],
+  '<b>2 近づけ方</b>：「自動」は素材の寸法と今のワーク座標から近くまで動いてから測ります（ワーク座標がだいたい合っていればよい）。「今の位置から」は、ジョグ・ハンドルで先に測る所の近くへ置いておきます（実機と同じやり方）。':
+    ['<b>2 Approach</b>: "Auto" moves near the place using the stock size and the current work offset, then measures (the work offset only needs to be roughly right). "From current position": first place the probe near the place with Jog/Handle (same as a real machine).',
+     '<b>2 接近方式</b>：“自动”根据毛坯尺寸和当前工件坐标移到附近后测量（工件坐标大致正确即可）。“从当前位置”需先用点动・手轮把测头放到被测处附近（与实机相同）。'],
+  '<b>3 値</b>：面の予定の位置（ふつう 0、右の面なら素材の幅）、穴やボスの径、溝や幅の寸法、側面を測る深さ Z。<b>設定先</b>を選ぶと、測った面がその値に、穴・ボス・幅・溝は中心が 0 になるよう原点を書き換えます。':
+    ['<b>3 Values</b>: the expected face position (usually 0; the stock width for the right face), bore/boss diameter, slot/width size, depth Z for side faces. With a <b>Set to</b> target, the origin is rewritten so the measured face becomes that value, and bore/boss/width/slot centers become 0.',
+     '<b>3 数值</b>：面的预定位置（通常为 0，右侧面为毛坯宽度）、孔或凸台的直径、槽或宽度尺寸、测量侧面的深度 Z。选择<b>设定到</b>后，原点会改写为测得面等于该值，孔・凸台・宽度・槽的中心为 0。'],
+  '［測定開始］で動きます。結果は画面の下に「面の位置」「中心」「径」「幅」と予定との差で出ます。［MDI に入れる］なら、中身（G65 の行）を見てから自分でサイクルスタートできます。':
+    ['[Start measuring] runs it. The result appears below as "face position", "center", "dia.", "width" and the difference from the expected value. With [To MDI] you can check the content (G65 lines) and press Cycle Start yourself.',
+     '按［开始测量］即运行。结果在画面下方以“面位置”“中心”“直径”“宽度”及与预定值之差显示。用［放入 MDI］可以先查看内容（G65 行）再自己按循环启动。'],
+  '<b>B. 実機と同じ「測定プログラム」を走らせる</b>（現場でいちばん多いやり方）':
+    ['<b>B. Run a "measuring program" just like on a real machine</b> (the most common way in the shop)',
+     '<b>B. 像实机一样运行“测量程序”</b>（现场最常用的方法）'],
+  '<b>段取り</b>：ワークをバイスに付け、ワーク座標（G54）に<b>だいたいの値</b>を入れておく（図面の寸法から、または C の手当てで）。プローブはその近くへ自動で動くので、数 mm ずれていてかまいません。':
+    ['<b>Setup</b>: clamp the work in the vise and enter <b>rough values</b> in the work offset (G54) (from the drawing, or by touching by hand as in C). The probe moves near it automatically, so a few mm off is fine.',
+     '<b>准备</b>：把工件装到虎钳上，在工件坐标（G54）中输入<b>大致的值</b>（按图纸尺寸，或用 C 的手动碰触）。测头会自动移到附近，偏差几 mm 也没关系。'],
+  '<b>測定プログラムを作る</b>：［プローブ］画面で測るものと値を選び［プログラムにする］→ 一覧に O1200 番台ができます。実機の測定プログラムと同じく、頭で<b>マクロ変数</b>に値を書き、下はその変数だけで動きます：#101・#102＝近づく位置、#103＝保護移動で下ろす Z、#104＝測る深さ、#105〜＝予定の値（原点にする値）や径・幅、#109＝設定先（1＝G54、#0＝設定しない）。測った結果は #120〜 に残ります。ワークが変わったら頭の変数だけ書き換えます。自分で書いても、サンプル「タッチプローブ：…」を読んでもかまいません。':
+    ['<b>Make the measuring program</b>: on the [PROBE] screen choose what to measure and the values, then [Make program] → an O1200-series program appears in the list. As in real measuring programs, values are written to <b>macro variables</b> at the top and the rest uses only those variables: #101/#102 = approach position, #103 = Z to lower with protected move, #104 = measuring depth, #105– = expected values (values for the origin) or dia./width, #109 = set target (1 = G54, #0 = do not set). Results remain in #120–. When the work changes, rewrite only the variables at the top. You can also write it yourself or load a "Touch probe: …" sample.',
+     '<b>编写测量程序</b>：在［测头］画面选择测量对象和数值后按［生成程序］→ 列表中生成 O1200 号段的程序。与实机的测量程序一样，开头把数值写入<b>宏变量</b>，下面只用这些变量运行：#101・#102＝接近位置，#103＝保护移动下降到的 Z，#104＝测量深度，#105〜＝预定值（设为原点的值）或直径・宽度，#109＝设定对象（1＝G54，#0＝不设定）。测量结果保留在 #120〜。工件变化时只需改开头的变量。也可以自己编写，或载入示例“测头：…”。'],
+  '<b>走らせる</b>：モード［メモリ］→ 扉を閉める →［サイクルスタート］。はじめは［シングルブロック］を ON にして 1 行ずつ確かめると、どこで何をしているか分かります（マクロの中は O9701〜O9708 の行が光ります）。':
+    ['<b>Run it</b>: mode [Memory] → close the door → [Cycle Start]. At first turn [Single Block] ON and go line by line to see what happens where (inside the macros, lines of O9701–O9708 are highlighted).',
+     '<b>运行</b>：模式［自动］→ 关门 →［循环启动］。开始时打开［单段］逐行确认，就能看清每处在做什么（宏内部会高亮 O9701〜O9708 的行）。'],
+  '<b>結果を見る</b>：［プローブ］画面の結果、［ワーク座標］画面（設定先を選んだら G54 が書き換わっている）、メッセージ欄。':
+    ['<b>Check the result</b>: the result on the [PROBE] screen, the [WORK] screen (G54 is rewritten if a target was set), and the message area.',
+     '<b>查看结果</b>：［测头］画面的结果、［工件坐标］画面（选了设定对象时 G54 已被改写）、消息栏。'],
+  '<b>加工する</b>：続けて加工プログラムを走らせます。慣れたら、測定の行を加工プログラムの頭に入れて、1 本で「測ってから削る」にします（サンプル O1100 の形）。':
+    ['<b>Machine</b>: then run the machining program. Once used to it, put the measuring lines at the head of the machining program to "measure, then cut" in one program (like sample O1100).',
+     '<b>加工</b>：接着运行加工程序。熟练后把测量的行放到加工程序开头，一个程序完成“先测量再切削”（示例 O1100 的形式）。'],
+  '<b>C. 手で当てて原点を入れる</b>：ジョグ・ハンドルで面に当てます（触れると軸が止まり、LED が赤）。CNC 画面［ワーク座標］で G5□ の軸のセルを選び、<code>X-3.</code>（左の面に球を当てたとき、球の半径の分）や <code>Z0</code> を入れて［測定］。':
+    ['<b>C. Touch by hand and enter the origin</b>: touch the face with Jog/Handle (the axis stops on contact and the LED turns red). On the CNC [WORK] screen select the axis cell of G5□, enter <code>X-3.</code> (the ball radius when the ball touches the left face) or <code>Z0</code>, then [Measure].',
+     '<b>C. 手动碰触后输入原点</b>：用点动・手轮碰触工件面（接触后轴停止，LED 变红）。在 CNC 画面［工件坐标］选择 G5□ 的轴单元格，输入 <code>X-3.</code>（测球碰左侧面时为球半径）或 <code>Z0</code> 后按［测量］。'],
+  '<b>D. 自分のプログラムに書く</b>：プローブを付けて G43 H で工具長補正をしてから、測定マクロを G65 で呼びます。':
+    ['<b>D. Write it in your own program</b>: mount the probe, apply tool length compensation with G43 H, then call a probing macro with G65.',
+     '<b>D. 写进自己的程序</b>：装上测头，用 G43 H 进行刀长补偿后，用 G65 调用测量宏。'],
+  '状態の保存・読み込み・初期化':
+    ['Saving, loading and initializing the state',
+     '状态的保存・读取・初始化'],
+  '工具表・補正・ワーク座標・プログラム一覧・マクロ変数・機械の位置と主軸の工具・設定は、ブラウザに自動で保存されています。上の［状態 保存］で 1 つのファイル（.json）にダウンロードし、［読込］でそのファイルから戻せます（別の PC やブラウザへ持っていくときにも）。削ったワークの形は入りません（読み込むと新品）。［初期化］は機械の位置・ワーク・ワーク座標・工具補正・マクロ変数・加工数を最初の状態に戻します。プログラムと工具表は消えません。':
+    ['The tool table, offsets, work offsets, program list, macro variables, machine position and spindle tool, and settings are saved in the browser automatically. [State Save] at the top downloads them as one file (.json), and [Load] restores from that file (also for moving to another PC or browser). The shape of the machined work is not included (it is new after loading). [Init] returns the machine position, work, work offsets, tool offsets, macro variables and part count to the initial state. Programs and the tool table are kept.',
+     '刀具表・补偿・工件坐标・程序列表・宏变量・机械位置和主轴刀具・设置会自动保存在浏览器中。用上方的［状态 保存］可下载为一个文件（.json），用［读取］可从该文件恢复（也可用于换到别的电脑或浏览器）。不包含已切削工件的形状（读取后为新工件）。［初始化］会把机械位置・工件・工件坐标・刀补・宏变量・加工数恢复到初始状态。程序和刀具表不会被删除。'],
+  '状態':
+    ['State',
+     '状态'],
+  '読込':
+    ['Load',
+     '读取'],
+  '初期化':
+    ['Init',
+     '初始化'],
+  'プローブを付ける':
+    ['Mount probe',
+     '装上测头'],
+  'Z を上へ':
+    ['Z up',
+     'Z 向上'],
+  '測るもの':
+    ['What to measure',
+     '测量对象'],
+  '近づけ方':
+    ['Approach',
+     '接近方式'],
+  '自動（素材の寸法から）':
+    ['Auto (from stock size)',
+     '自动（按毛坯尺寸）'],
+  '今の位置から':
+    ['From current position',
+     '从当前位置'],
+  '中心 X':
+    ['Center X',
+     '中心 X'],
+  '中心 Y':
+    ['Center Y',
+     '中心 Y'],
+  '測定開始':
+    ['Start measuring',
+     '开始测量'],
+  'プログラムにする':
+    ['Make program',
+     '生成程序'],
+  '接触位置・測定マクロ':
+    ['Contact position / probing macros',
+     '接触位置・测量宏'],
+  'T20 M6\nG54 G90 G0 X50. Y40.\nG43 H20 Z30.\nG65 P9701 Z5.            (保護移動：途中で当たれば止まる)\nG65 P9702 Z0. S1         (上面を測って G54 の Z を合わせる)\nG65 P9705 X0. Y0. Z-5. S1 (左手前の角 → G54 の X Y)\nG65 P9703 D30. Z-5.      (穴の径と中心を測るだけ)':
+    ['T20 M6\nG54 G90 G0 X50. Y40.\nG43 H20 Z30.\nG65 P9701 Z5.            (protected move: stops if it touches on the way)\nG65 P9702 Z0. S1         (measure the top and set G54 Z)\nG65 P9705 X0. Y0. Z-5. S1 (front-left corner -> G54 X Y)\nG65 P9703 D30. Z-5.      (only measure bore dia. and center)',
+     'T20 M6\nG54 G90 G0 X50. Y40.\nG43 H20 Z30.\nG65 P9701 Z5.            (保护移动：途中碰到则停止)\nG65 P9702 Z0. S1         (测量上表面并设定 G54 的 Z)\nG65 P9705 X0. Y0. Z-5. S1 (左前角 → G54 的 X Y)\nG65 P9703 D30. Z-5.      (只测量孔径和中心)'],
+  '片面。X・Y・Z のどれか 1 つに面の予定位置。プローブは面の近く（10mm 以内）に置いて呼ぶ':
+    ['Single surface. Expected face position in one of X/Y/Z. Call with the probe near the face (within 10 mm)',
+     '单面。在 X・Y・Z 之一指定面的预定位置。测头放在面附近（10mm 以内）再调用'],
+  '穴 / ボス。D＝径、Z＝測る深さ、X Y＝中心の予定（S を付けると中心がこの値になる）':
+    ['Bore / boss. D = dia., Z = measuring depth, X Y = expected center (with S, the center becomes this value)',
+     '孔 / 凸台。D＝直径，Z＝测量深度，X Y＝预定中心（加 S 时中心设为该值）'],
+  '外側の角。角の近くの上（材料の上）に置いて呼ぶ。X Y＝角の予定、Z＝深さ':
+    ['Outside corner. Call with the probe above the material near the corner. X Y = expected corner, Z = depth',
+     '外角。测头放在角附近的材料上方再调用。X Y＝预定角位置，Z＝深度'],
+  '幅の中心。X か Y に幅、Z＝深さ、I1 で溝、C＝中心の予定':
+    ['Width center. Width in X or Y, Z = depth, I1 for a slot, C = expected center',
+     '宽度中心。X 或 Y 指定宽度，Z＝深度，I1 为槽，C＝预定中心'],
+  '共通':
+    ['Common',
+     '通用'],
+  'S1〜S6 ＝ G54〜G59 を書き換え、Q＝いき過ぎ量。結果 #130〜#133。中身は一覧の O9701〜O9708 で読めます':
+    ['S1–S6 = rewrite G54–G59, Q = overtravel. Results in #130–#133. Read the content as O9701–O9708 in the list',
+     'S1〜S6 ＝ 改写 G54〜G59，Q＝超程量。结果在 #130〜#133。内容可在列表的 O9701〜O9708 中查看'],
+  'NC プログラムのファイル（.nc など）を読み込んで一覧に入れる':
+    ['Load an NC program file (.nc etc.) into the list',
+     '读取 NC 程序文件（.nc 等）加入列表'],
+  '左の欄のプログラムを .nc ファイルとしてダウンロード':
+    ['Download the program in the left pane as an .nc file',
+     '将左栏程序下载为 .nc 文件'],
+  '工具表・補正・ワーク座標・プログラム一覧・機械の位置・設定をまとめて 1 つのファイル（.json）にダウンロード':
+    ['Download the tool table, offsets, work offsets, program list, machine position and settings together as one file (.json)',
+     '将刀具表・补偿・工件坐标・程序列表・机械位置・设置一起下载为一个文件（.json）'],
+  '保存した状態のファイル（.json）を読み込んで、その状態から始める':
+    ['Load a saved state file (.json) and start from that state',
+     '读取保存的状态文件（.json），从该状态开始'],
+  '機械の位置・ワーク・ワーク座標・補正などを初期の状態に戻す（プログラムと工具表はそのまま）':
+    ['Return the machine position, work, work offsets, tool offsets etc. to the initial state (programs and the tool table are kept)',
+     '把机械位置・工件・工件坐标・补偿等恢复为初始状态（程序和刀具表保持不变）'],
+  'Z を上げてからタッチプローブに交換（T□ M06 を MDI で実行。扉は閉めておく）':
+    ['Raise Z, then change to the touch probe (runs T□ M06 in MDI; keep the door closed)',
+     '抬起 Z 后换成测头（在 MDI 执行 T□ M06。门要关好）'],
+  'G91 G28 Z0. で Z を上へ逃がす':
+    ['Retract Z with G91 G28 Z0.',
+     '用 G91 G28 Z0. 将 Z 向上退回'],
+  'タッチプローブの使い方':
+    ['How to use the touch probe',
+     '测头的使用方法'],
+  '測定のプログラムを MDI に入れて、そのままサイクルスタート':
+    ['Put the measuring program into MDI and start the cycle right away',
+     '把测量程序放入 MDI 并直接循环启动'],
+  '測定のプログラムを MDI に入れるだけ（中身を見てから自分でサイクルスタート）':
+    ['Only put the measuring program into MDI (check it, then press Cycle Start yourself)',
+     '只把测量程序放入 MDI（查看内容后自己按循环启动）'],
+  'この測定を、実機と同じ測定プログラム（プローブ交換〜M30）として一覧に作る。メモリ運転で走らせる':
+    ['Create this measurement in the list as a measuring program like on a real machine (probe change to M30). Run it in Memory mode',
+     '把此测量生成为与实机相同的测量程序（换测头〜M30）加入列表。用自动运行执行'],
+  '面の位置 Z':
+    ['Face pos. Z',
+     '面位置 Z'],
+  '上面を<b>真下へ</b>当てて、Z の高さを測ります。':
+    ['Touches the top <b>straight down</b> to measure the Z height.',
+     '向<b>正下方</b>碰触上表面，测量 Z 高度。'],
+  '測る所の<b>真上</b>、上面から 5〜10mm 上に置きます。':
+    ['Place it <b>directly above</b> the point, 5–10 mm above the top.',
+     '放在测量点的<b>正上方</b>，距上表面 5〜10mm。'],
+  '面の位置＝上面の予定の Z（ふつう 0）':
+    ['Face pos. = expected Z of the top (usually 0)',
+     '面位置＝上表面的预定 Z（通常为 0）'],
+  '面の位置 X':
+    ['Face pos. X',
+     '面位置 X'],
+  '<b>左の面</b>へ +X 方向に当てます。':
+    ['Touches the <b>left face</b> in +X.',
+     '向 +X 方向碰触<b>左侧面</b>。'],
+  '左の面から 5〜10mm 離し、<b>測る深さまで下げて</b>置きます。':
+    ['Place it 5–10 mm from the left face, <b>lowered to the measuring depth</b>.',
+     '离左侧面 5〜10mm，<b>下降到测量深度</b>后放置。'],
+  '面の位置＝左の面の予定の X（ふつう 0）':
+    ['Face pos. = expected X of the left face (usually 0)',
+     '面位置＝左侧面的预定 X（通常为 0）'],
+  '<b>右の面</b>へ −X 方向に当てます。':
+    ['Touches the <b>right face</b> in −X.',
+     '向 −X 方向碰触<b>右侧面</b>。'],
+  '右の面から 5〜10mm 離し、<b>測る深さまで下げて</b>置きます。':
+    ['Place it 5–10 mm from the right face, <b>lowered to the measuring depth</b>.',
+     '离右侧面 5〜10mm，<b>下降到测量深度</b>后放置。'],
+  '面の位置＝右の面の予定の X（ふつう素材の幅）':
+    ['Face pos. = expected X of the right face (usually the stock width)',
+     '面位置＝右侧面的预定 X（通常为毛坯宽度）'],
+  '面の位置 Y':
+    ['Face pos. Y',
+     '面位置 Y'],
+  '<b>手前の面</b>へ +Y 方向に当てます。':
+    ['Touches the <b>front face</b> in +Y.',
+     '向 +Y 方向碰触<b>前侧面</b>。'],
+  '手前の面から 5〜10mm 離し、<b>測る深さまで下げて</b>置きます。':
+    ['Place it 5–10 mm from the front face, <b>lowered to the measuring depth</b>.',
+     '离前侧面 5〜10mm，<b>下降到测量深度</b>后放置。'],
+  '面の位置＝手前の面の予定の Y（ふつう 0）':
+    ['Face pos. = expected Y of the front face (usually 0)',
+     '面位置＝前侧面的预定 Y（通常为 0）'],
+  '<b>奥の面</b>へ −Y 方向に当てます。':
+    ['Touches the <b>back face</b> in −Y.',
+     '向 −Y 方向碰触<b>后侧面</b>。'],
+  '奥の面から 5〜10mm 離し、<b>測る深さまで下げて</b>置きます。':
+    ['Place it 5–10 mm from the back face, <b>lowered to the measuring depth</b>.',
+     '离后侧面 5〜10mm，<b>下降到测量深度</b>后放置。'],
+  '面の位置＝奥の面の予定の Y（ふつう素材の奥行）':
+    ['Face pos. = expected Y of the back face (usually the stock depth)',
+     '面位置＝后侧面的预定 Y（通常为毛坯深度）'],
+  '左の面と手前の面を測り、<b>左手前の角</b>の X・Y を出します。':
+    ['Measures the left and front faces to get X/Y of the <b>front-left corner</b>.',
+     '测量左侧面和前侧面，求出<b>左前角</b>的 X・Y。'],
+  '角から 5〜10mm 内側の<b>材料の上</b>（上面より上）に置きます。':
+    ['Place it <b>above the material</b> (above the top), 5–10 mm inside the corner.',
+     '放在角内侧 5〜10mm 的<b>材料上方</b>（高于上表面）。'],
+  '角＝角の予定の X・Y（ふつう 0）':
+    ['Corner = expected X/Y of the corner (usually 0)',
+     '角＝角的预定 X・Y（通常为 0）'],
+  '穴の内側を 4 方向から当てて、<b>中心と径</b>を出します。':
+    ['Touches the inside of the bore from 4 directions to get the <b>center and diameter</b>.',
+     '从 4 个方向碰触孔的内侧，求出<b>中心和直径</b>。'],
+  '穴の<b>中心の真上</b>に置きます（深さ Z まで自分で下がります）。':
+    ['Place it <b>directly above the center</b> of the bore (it lowers to depth Z by itself).',
+     '放在孔<b>中心的正上方</b>（会自己下降到深度 Z）。'],
+  '穴径＝予定の径、深さ Z＝測る高さ':
+    ['Bore dia. = expected dia., depth Z = measuring height',
+     '孔径＝预定直径，深度 Z＝测量高度'],
+  'ボスの外側を 4 方向から当てて、<b>中心と径</b>を出します。':
+    ['Touches the outside of the boss from 4 directions to get the <b>center and diameter</b>.',
+     '从 4 个方向碰触凸台外侧，求出<b>中心和直径</b>。'],
+  'ボスの<b>中心の真上</b>、ボスより高い所に置きます。':
+    ['Place it <b>directly above the center</b> of the boss, higher than the boss.',
+     '放在凸台<b>中心的正上方</b>，高于凸台。'],
+  'ボス径＝予定の径、深さ Z＝測る高さ':
+    ['Boss dia. = expected dia., depth Z = measuring height',
+     '凸台径＝预定直径，深度 Z＝测量高度'],
+  '左右の 2 面を外側から当てて、X の<b>幅と中心</b>を出します。':
+    ['Touches the left and right faces from outside to get the X <b>width and center</b>.',
+     '从外侧碰触左右 2 面，求出 X 的<b>宽度和中心</b>。'],
+  '幅の<b>中心の真上</b>、材料より高い所に置きます。':
+    ['Place it <b>directly above the center</b> of the width, higher than the material.',
+     '放在宽度<b>中心的正上方</b>，高于材料。'],
+  '幅＝予定の X 幅、深さ Z＝測る高さ':
+    ['Width = expected X width, depth Z = measuring height',
+     '宽度＝预定 X 宽度，深度 Z＝测量高度'],
+  '手前と奥の 2 面を外側から当てて、Y の<b>幅と中心</b>を出します。':
+    ['Touches the front and back faces from outside to get the Y <b>width and center</b>.',
+     '从外侧碰触前后 2 面，求出 Y 的<b>宽度和中心</b>。'],
+  '幅＝予定の Y 幅、深さ Z＝測る高さ':
+    ['Width = expected Y width, depth Z = measuring height',
+     '宽度＝预定 Y 宽度，深度 Z＝测量高度'],
+  '溝の左右の内側を当てて、X の<b>幅と中心</b>を出します。':
+    ['Touches the left and right insides of the slot to get the X <b>width and center</b>.',
+     '碰触槽的左右内侧，求出 X 的<b>宽度和中心</b>。'],
+  '溝の<b>中心の真上</b>に置きます（深さ Z まで自分で下がります）。':
+    ['Place it <b>directly above the center</b> of the slot (it lowers to depth Z by itself).',
+     '放在槽<b>中心的正上方</b>（会自己下降到深度 Z）。'],
+  '幅＝予定の溝幅、深さ Z＝測る高さ':
+    ['Width = expected slot width, depth Z = measuring height',
+     '宽度＝预定槽宽，深度 Z＝测量高度'],
+  '溝の手前と奥の内側を当てて、Y の<b>幅と中心</b>を出します。':
+    ['Touches the front and back insides of the slot to get the Y <b>width and center</b>.',
+     '碰触槽的前后内侧，求出 Y 的<b>宽度和中心</b>。'],
+  '上から見た図':
+    ['Top view',
+     '俯视图'],
+  '横から見た図':
+    ['Side view',
+     '侧视图'],
+  '<b>自動</b>：素材 {0}×{1} と今の {2}（左手前・上面が原点のつもり）から、近くまで動いてから測ります。':
+    ['<b>Auto</b>: moves near the place using stock {0}×{1} and the current {2} (assuming the front-left top is the origin), then measures.',
+     '<b>自动</b>：根据毛坯 {0}×{1} 和当前 {2}（假定左前上表面为原点）移到附近后测量。'],
+  '中心 X・Y に、だいたいの中心の位置を入れます。':
+    ['Enter the rough center position in Center X/Y.',
+     '在中心 X・Y 中输入大致的中心位置。'],
+  '<b>今の位置から</b>：':
+    ['<b>From current position</b>: ',
+     '<b>从当前位置</b>：'],
+  '、深さ Z＝側面を当てる高さ（上面が 0 なら −5 など）':
+    ['; depth Z = height to touch the side (e.g. −5 if the top is 0)',
+     '，深度 Z＝碰触侧面的高度（上表面为 0 时如 −5）'],
+  '主軸にプローブがありません（［プローブを付ける］）':
+    ['No probe in the spindle ([Mount probe])',
+     '主轴上没有测头（［装上测头］）'],
+  '測定が止まりました（アラーム）。原因を直して［RESET］':
+    ['Measurement stopped (alarm). Fix the cause and press [RESET]',
+     '测量已停止（报警）。排除原因后按［RESET］'],
+  '測定中…':
+    ['Measuring…',
+     '测量中…'],
+  '面の位置 {0} = {1}（予定との差 {2}）':
+    ['Face pos. {0} = {1} (diff. from expected {2})',
+     '面位置 {0} = {1}（与预定之差 {2}）'],
+  '角 X = {0}　Y = {1}':
+    ['Corner X = {0}  Y = {1}',
+     '角 X = {0}　Y = {1}'],
+  '中心 X = {0}　Y = {1}\n径 = {2}（予定との差 {3}）':
+    ['Center X = {0}  Y = {1}\nDia. = {2} (diff. from expected {3})',
+     '中心 X = {0}　Y = {1}\n直径 = {2}（与预定之差 {3}）'],
+  '中心 {0} = {1}\n幅 = {2}（予定との差 {3}）':
+    ['Center {0} = {1}\nWidth = {2} (diff. from expected {3})',
+     '中心 {0} = {1}\n宽度 = {2}（与预定之差 {3}）'],
+  '→ G{0} の原点を書き換えました（［ワーク座標］で確認）':
+    ['→ G{0} origin rewritten (check on [WORK])',
+     '→ 已改写 G{0} 的原点（在［工件坐标］确认）'],
+  '測定結果（測ったときのワーク座標）':
+    ['Result (work coordinates at the time of measuring)',
+     '测量结果（测量时的工件坐标）'],
+  '深さ Z は上面より下（マイナス）にします':
+    ['Depth Z should be below the top (negative)',
+     '深度 Z 应低于上表面（负值）'],
+  '上へ':
+    ['up',
+     '向上'],
+  '先に［プローブを付ける］でプローブを主軸に付けてください':
+    ['First mount the probe in the spindle with [Mount probe]',
+     '请先用［装上测头］把测头装到主轴上'],
+  '扉を閉めてから押してください（MDI には入れてあります）':
+    ['Close the door before pressing (it is already in MDI)',
+     '请关门后再按（已放入 MDI）'],
+  '測定開始: {0}':
+    ['Measuring started: {0}',
+     '开始测量: {0}'],
+  '面の予定の {0}（原点にする値）':
+    ['expected {0} of the face (value for the origin)',
+     '面的预定 {0}（设为原点的值）'],
+  '測った面の位置':
+    ['measured face position',
+     '测得的面位置'],
+  '予定との差':
+    ['diff. from expected',
+     '与预定之差'],
+  '側面を測る深さ':
+    ['depth for measuring the sides',
+     '测量侧面的深度'],
+  '角の予定の X（原点にする値）':
+    ['expected X of the corner (value for the origin)',
+     '角的预定 X（设为原点的值）'],
+  '角の予定の Y（原点にする値）':
+    ['expected Y of the corner (value for the origin)',
+     '角的预定 Y（设为原点的值）'],
+  '角の X':
+    ['corner X',
+     '角的 X'],
+  '角の Y':
+    ['corner Y',
+     '角的 Y'],
+  '測る深さ':
+    ['measuring depth',
+     '测量深度'],
+  '予定の径':
+    ['expected diameter',
+     '预定直径'],
+  '中心を原点の X いくつにするか':
+    ['X value the center should become',
+     '中心设为原点的 X 值'],
+  '中心を原点の Y いくつにするか':
+    ['Y value the center should become',
+     '中心设为原点的 Y 值'],
+  '径の予定との差':
+    ['diameter diff. from expected',
+     '直径与预定之差'],
+  '予定の幅':
+    ['expected width',
+     '预定宽度'],
+  '中心を原点のいくつにするか':
+    ['value the center should become',
+     '中心设为原点的值'],
+  '中心':
+    ['center',
+     '中心'],
+  '幅':
+    ['width',
+     '宽度'],
+  '幅の予定との差':
+    ['width diff. from expected',
+     '宽度与预定之差'],
+  '近づく位置 X':
+    ['approach position X',
+     '接近位置 X'],
+  '近づく位置 Y':
+    ['approach position Y',
+     '接近位置 Y'],
+  '保護移動で下ろす Z':
+    ['Z to lower to with protected move',
+     '保护移动下降到的 Z'],
+  'タッチプローブ測定プログラム':
+    ['Touch probe measuring program',
+     '测头测量程序'],
+  '手順: モード メモリ → 扉を閉める → サイクルスタート。シングルブロックで 1 行ずつ確かめられる':
+    ['Steps: mode MEMORY -> close the door -> CYCLE START. Single Block lets you check line by line',
+     '步骤: 模式 自动 → 关门 → 循环启动。用单段可逐行确认'],
+  'ここを書き換える。ワーク座標 G{0} で、左手前・上面が原点のつもり':
+    ['edit here. Work offset G{0}, assuming the front-left top is the origin',
+     '修改这里。工件坐标 G{0}，假定左前上表面为原点'],
+  '設定先 1〜6 ＝ G54〜G59。設定しないときは #109=#0':
+    ['target 1-6 = G54-G59. To not set, #109=#0',
+     '设定对象 1〜6 ＝ G54〜G59。不设定时 #109=#0'],
+  '設定しない。G54 にするなら #109=1':
+    ['do not set. For G54, #109=1',
+     '不设定。设为 G54 时 #109=1'],
+  'ここから下は変えなくてよい':
+    ['no need to change below',
+     '以下无需修改'],
+  'タッチプローブに交換':
+    ['change to the touch probe',
+     '换成测头'],
+  '工具長補正をして上へ':
+    ['tool length comp. and up',
+     '刀长补偿并向上'],
+  '近づく位置へ':
+    ['to the approach position',
+     '到接近位置'],
+  '保護移動で下ろす':
+    ['lower with protected move',
+     '用保护移动下降'],
+  '測定。結果は #130〜#133':
+    ['measure. Results in #130-#133',
+     '测量。结果在 #130〜#133'],
+  '測定プログラム {0} を作りました。頭の #101〜#109 で位置・深さ・予定の値・設定先を変えられます。モード［メモリ］→ 扉を閉める →［サイクルスタート］で走らせます':
+    ['Created measuring program {0}. Change positions, depth, expected values and target with #101–#109 at the top. Run with mode [Memory] → close the door → [Cycle Start]',
+     '已生成测量程序 {0}。可用开头的 #101〜#109 修改位置・深度・预定值・设定对象。用模式［自动］→ 关门 →［循环启动］运行'],
+  'もう付いています':
+    ['Already mounted',
+     '已经装上'],
+  'プローブ T{0} に交換します':
+    ['Changing to probe T{0}',
+     '换成测头 T{0}'],
+  '状態をファイルに保存しました（工具表・補正・ワーク座標・プログラム {0} 本・機械の位置・設定）':
+    ['Saved the state to a file (tool table, offsets, work offsets, {0} programs, machine position, settings)',
+     '已将状态保存为文件（刀具表・补偿・工件坐标・程序 {0} 个・机械位置・设置）'],
+  '運転中は読み込めません（RESET してから）':
+    ['Cannot load during operation (RESET first)',
+     '运行中不能读取（请先 RESET）'],
+  '{0} はこのシミュレータの状態ファイルではありません':
+    ['{0} is not a state file of this simulator',
+     '{0} 不是本模拟器的状态文件'],
+  '{0} の状態を読み込みます。今の工具表・補正・ワーク座標・プログラム一覧は置き換わります（ページを開き直します）。よろしいですか？':
+    ['Load the state from {0}? The current tool table, offsets, work offsets and program list will be replaced (the page reopens).',
+     '读取 {0} 的状态。当前的刀具表・补偿・工件坐标・程序列表将被替换（页面会重新打开）。可以吗？'],
+  '状態ファイル {0} を読み込みました（保存 {1}）。ワークは新品です':
+    ['Loaded state file {0} (saved {1}). The work is new',
+     '已读取状态文件 {0}（保存于 {1}）。工件为新工件'],
+  '初期化します：機械の位置・主軸の工具（T1）・ワーク（新品）・ワーク座標（G54 は素材の左手前上面、ほかは 0）・工具補正（工具表から測り直し）・マクロ変数 #500〜・加工数を最初の状態に戻します。\nプログラム一覧と工具表、素材の寸法、表示やパラメータの設定はそのままです。よろしいですか？':
+    ['Initialize: machine position, spindle tool (T1), work (new), work offsets (G54 = front-left top of the stock, others 0), tool offsets (re-measured from the tool table), macro variables #500– and part count return to the initial state.\nThe program list, tool table, stock size, display and parameter settings are kept. OK?',
+     '初始化：将机械位置・主轴刀具（T1）・工件（新）・工件坐标（G54 为毛坯左前上表面，其他为 0）・刀补（按刀具表重新测量）・宏变量 #500〜・加工数恢复到初始状态。\n程序列表和刀具表、毛坯尺寸、显示和参数设置保持不变。可以吗？'],
+  '初期化しました（機械の位置・ワーク・ワーク座標・工具補正・マクロ変数）':
+    ['Initialized (machine position, work, work offsets, tool offsets, macro variables)',
+     '已初始化（机械位置・工件・工件坐标・刀补・宏变量）'],
 };

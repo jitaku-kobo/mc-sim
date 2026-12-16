@@ -187,8 +187,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 @media (max-width: 600px) {
   .topbar { height: auto; flex-wrap: wrap; padding: 8px 16px; }
   .layout { height: auto; }
-  .tb-actions { flex-wrap: wrap; }
-  #sampleSel { max-width: 100%; }
+  .tb-actions { flex-wrap: wrap; width: 100%; min-width: 0; }
+  #sampleSel { max-width: 100%; min-width: 0; flex: 1 1 100%; width: 100%; }
   .vp-legend .muted { display: none; }
 }
 
@@ -347,3 +347,24 @@ body[data-state=run] .viewport { box-shadow: inset 0 0 0 2px #1f8f4c; }
 .meas-gen input { width: 64px; margin-left: 3px; font-family: var(--mono); }
 .meas-gen select#measType { max-width: 100%; }
 .meas-gen label { display: inline-flex; align-items: center; gap: 2px; }
+
+/* ---- 上の帯：プログラム／状態のグループ ---- */
+.tb-grp { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border: 1px solid #3a4655; border-radius: 6px; }
+.tb-lbl { font-size: 11px; color: #8fb1d0; margin-right: 2px; white-space: nowrap; }
+/* ---- プローブ画面 ---- */
+.probe-btns { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.probe-btns button { padding: 3px 10px; font-size: 12px; }
+.probe-btns button.go { background: #2f6b3f; border-color: #3f8a52; color: #fff; font-weight: 600; padding: 4px 16px; }
+.meas-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; margin: 4px 0; font-family: "Yu Gothic UI", Meiryo, sans-serif; }
+.meas-row select, .meas-row input[type=number] { background: #0f1720; color: #fff; border: 1px solid #3a4655; border-radius: 3px; font-size: 12px; padding: 1px 3px; }
+.meas-row input[type=number] { width: 64px; margin-left: 3px; font-family: var(--mono); }
+.meas-row #measType { flex: 1; min-width: 0; }
+.meas-row label { display: inline-flex; align-items: center; gap: 3px; }
+.stepno { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #3a5a80; color: #fff; font-size: 11px; flex: none; }
+.meas-fig { display: flex; gap: 8px; align-items: flex-start; background: #111820; border: 1px solid #222c36; border-radius: 4px; padding: 4px; }
+.meas-fig svg { width: 128px; height: 77px; flex: none; }
+.meas-how { font-size: 11.5px; line-height: 1.5; color: #c9d6e2; font-family: "Yu Gothic UI", Meiryo, sans-serif; }
+.meas-how b { color: #e8c547; font-weight: 600; }
+.meas-more { font-size: 12px; margin-top: 4px; font-family: "Yu Gothic UI", Meiryo, sans-serif; }
+.meas-more summary { cursor: pointer; color: #8fb1d0; }
+.help-code { background: #0f1720; color: #cfe3f3; padding: 8px 10px; border-radius: 6px; font-size: 12.5px; overflow-x: auto; }

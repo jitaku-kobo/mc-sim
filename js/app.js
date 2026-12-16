@@ -71,6 +71,7 @@
     jog: null, hnd: { axis: 'x', mul: 1, q: 0 }, refMove: null, feedNow: 0, moving: false,
     alarmHist: [],
     skipW: { x: 0, y: 0, z: 0 }, skipM: null, probeT: -1e9, runOpts: null, skipOv: [],   // G31・プローブ
+    lastMeas: null,                                // プローブ画面で最後に始めた測定 { k, S }
     mvars: {},                                     // コモン変数 #100〜#199（運転で実行した値。測定画面に出す）
   };
 
@@ -82,7 +83,8 @@
       if (last.tool >= 0) sim.tool = last.tool;
     }
   }
-  const saveMachine = () => store.set('mcsim2.machine', { pos: sim.pos, tool: sim.tool });
+  let noAutoSave = false;   // 状態の読込・初期化でページを開き直す間は、今の位置で上書きしない
+  const saveMachine = () => { if (!noAutoSave) store.set('mcsim2.machine', { pos: sim.pos, tool: sim.tool }); };
   setInterval(saveMachine, 2000);
   window.addEventListener('pagehide', saveMachine);
 
@@ -917,50 +919,242 @@
   $('wcsInp').onclick = () => wcsKey('inp');
   $('wcsKey').addEventListener('keydown', (e) => { if (e.key === 'Enter') wcsKey('inp'); });
 
-  // ---- 測定画面（タッチプローブ） ----
+  // ---- 測定画面（タッチプローブ）：1 測るもの → 2 近づけ方 → 3 値 → ［測定開始］ ----
+  const probeTool = () => tools.find((x) => x.type === 'probe');
+  // 種類ごと：値の名前・既定値・深さ／中心を使うか・説明
+  const MT = {
+    z: { v: tl('面の位置 Z'), def: () => 0, z: false, c: false, what: tl('上面を<b>真下へ</b>当てて、Z の高さを測ります。'), here: tl('測る所の<b>真上</b>、上面から 5〜10mm 上に置きます。'), val: tl('面の位置＝上面の予定の Z（ふつう 0）') },
+    xp: { v: tl('面の位置 X'), def: () => 0, z: true, c: false, what: tl('<b>左の面</b>へ +X 方向に当てます。'), here: tl('左の面から 5〜10mm 離し、<b>測る深さまで下げて</b>置きます。'), val: tl('面の位置＝左の面の予定の X（ふつう 0）') },
+    xm: { v: tl('面の位置 X'), def: () => cfg.stock.x, z: true, c: false, what: tl('<b>右の面</b>へ −X 方向に当てます。'), here: tl('右の面から 5〜10mm 離し、<b>測る深さまで下げて</b>置きます。'), val: tl('面の位置＝右の面の予定の X（ふつう素材の幅）') },
+    yp: { v: tl('面の位置 Y'), def: () => 0, z: true, c: false, what: tl('<b>手前の面</b>へ +Y 方向に当てます。'), here: tl('手前の面から 5〜10mm 離し、<b>測る深さまで下げて</b>置きます。'), val: tl('面の位置＝手前の面の予定の Y（ふつう 0）') },
+    ym: { v: tl('面の位置 Y'), def: () => cfg.stock.y, z: true, c: false, what: tl('<b>奥の面</b>へ −Y 方向に当てます。'), here: tl('奥の面から 5〜10mm 離し、<b>測る深さまで下げて</b>置きます。'), val: tl('面の位置＝奥の面の予定の Y（ふつう素材の奥行）') },
+    corner: { v: tl('角 X=Y'), def: () => 0, z: true, c: false, what: tl('左の面と手前の面を測り、<b>左手前の角</b>の X・Y を出します。'), here: tl('角から 5〜10mm 内側の<b>材料の上</b>（上面より上）に置きます。'), val: tl('角＝角の予定の X・Y（ふつう 0）') },
+    bore: { v: tl('穴径 D'), def: () => 30, z: true, c: true, what: tl('穴の内側を 4 方向から当てて、<b>中心と径</b>を出します。'), here: tl('穴の<b>中心の真上</b>に置きます（深さ Z まで自分で下がります）。'), val: tl('穴径＝予定の径、深さ Z＝測る高さ') },
+    boss: { v: tl('ボス径 D'), def: () => 30, z: true, c: true, what: tl('ボスの外側を 4 方向から当てて、<b>中心と径</b>を出します。'), here: tl('ボスの<b>中心の真上</b>、ボスより高い所に置きます。'), val: tl('ボス径＝予定の径、深さ Z＝測る高さ') },
+    webx: { v: tl('幅 W'), def: () => cfg.stock.x, z: true, c: false, what: tl('左右の 2 面を外側から当てて、X の<b>幅と中心</b>を出します。'), here: tl('幅の<b>中心の真上</b>、材料より高い所に置きます。'), val: tl('幅＝予定の X 幅、深さ Z＝測る高さ') },
+    weby: { v: tl('幅 W'), def: () => cfg.stock.y, z: true, c: false, what: tl('手前と奥の 2 面を外側から当てて、Y の<b>幅と中心</b>を出します。'), here: tl('幅の<b>中心の真上</b>、材料より高い所に置きます。'), val: tl('幅＝予定の Y 幅、深さ Z＝測る高さ') },
+    slotx: { v: tl('幅 W'), def: () => 20, z: true, c: true, what: tl('溝の左右の内側を当てて、X の<b>幅と中心</b>を出します。'), here: tl('溝の<b>中心の真上</b>に置きます（深さ Z まで自分で下がります）。'), val: tl('幅＝予定の溝幅、深さ Z＝測る高さ') },
+    sloty: { v: tl('幅 W'), def: () => 20, z: true, c: true, what: tl('溝の手前と奥の内側を当てて、Y の<b>幅と中心</b>を出します。'), here: tl('溝の<b>中心の真上</b>に置きます（深さ Z まで自分で下がります）。'), val: tl('幅＝予定の溝幅、深さ Z＝測る高さ') },
+  };
+  // 図（160×96）：灰＝材料、赤丸＝プローブの球、黄の矢印＝当てる向き
+  function measSvg(k) {
+    const W = '#6b7785', E = '#a9b4bf', A = '#e8c547';
+    const rect = (x, y, w, h, f = W) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="${E}" stroke-width="1"/>`;
+    const ball = (x, y) => `<circle cx="${x}" cy="${y}" r="5" fill="#e33" stroke="#fff" stroke-width="0.8"/>`;
+    const arr = (x1, y1, x2, y2) => { const a = Math.atan2(y2 - y1, x2 - x1), h = 5; return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${A}" stroke-width="2"/><path d="M${x2},${y2} L${x2 - h * Math.cos(a - 0.5)},${y2 - h * Math.sin(a - 0.5)} L${x2 - h * Math.cos(a + 0.5)},${y2 - h * Math.sin(a + 0.5)}Z" fill="${A}"/>`; };
+    const txt2 = (x, y, t) => `<text x="${x}" y="${y}" fill="#8fb1d0" font-size="9" font-family="sans-serif">${t}</text>`;
+    const top = txt2(3, 93, tl('上から見た図'));
+    switch (k) {
+      case 'z': return rect(20, 52, 120, 36) + `<line x1="80" y1="4" x2="80" y2="30" stroke="#ddd" stroke-width="2"/>` + ball(80, 34) + arr(96, 22, 96, 48) + txt2(3, 93, tl('横から見た図'));
+      case 'xp': return rect(60, 12, 90, 70) + ball(28, 47) + arr(36, 47, 56, 47) + top;
+      case 'xm': return rect(10, 12, 90, 70) + ball(132, 47) + arr(124, 47, 104, 47) + top;
+      case 'yp': return rect(20, 8, 120, 52) + ball(80, 78) + arr(80, 70, 80, 64) + top;
+      case 'ym': return rect(20, 34, 120, 52) + ball(80, 14) + arr(80, 22, 80, 30) + top;
+      case 'corner': return rect(40, 8, 110, 62) + ball(22, 40) + arr(30, 40, 37, 40) + ball(95, 84) + arr(95, 77, 95, 73) + `<circle cx="40" cy="70" r="3" fill="none" stroke="${A}"/>`;
+      case 'bore': return rect(15, 6, 130, 80) + `<circle cx="80" cy="46" r="28" fill="#1b232c" stroke="${E}"/>` + ball(80, 46) + arr(87, 46, 104, 46) + arr(73, 46, 56, 46) + arr(80, 39, 80, 24) + arr(80, 53, 80, 68) + top;
+      case 'boss': return `<circle cx="80" cy="46" r="24" fill="${W}" stroke="${E}"/>` + ball(80, 11) + ball(80, 81) + ball(36, 46) + ball(124, 46) + arr(44, 46, 54, 46) + arr(116, 46, 106, 46) + arr(80, 18, 80, 20) + arr(80, 74, 80, 72) + top;
+      case 'webx': return rect(50, 8, 60, 78) + ball(30, 47) + ball(130, 47) + arr(37, 47, 47, 47) + arr(123, 47, 113, 47) + top;
+      case 'weby': return rect(15, 30, 130, 34) + ball(80, 13) + ball(80, 81) + arr(80, 20, 80, 27) + arr(80, 74, 80, 67) + top;
+      case 'slotx': return rect(15, 6, 130, 80) + rect(62, 6, 36, 80, '#1b232c') + ball(80, 46) + arr(86, 46, 96, 46) + arr(74, 46, 64, 46) + top;
+      case 'sloty': return rect(15, 6, 130, 80) + rect(15, 30, 130, 32, '#1b232c') + ball(80, 46) + arr(80, 40, 80, 32) + arr(80, 52, 80, 60) + top;
+    }
+    return '';
+  }
+  const measMode = () => (document.querySelector('input[name=measMode]:checked') || {}).value || 'auto';
+  function measUpdate(resetVals) {
+    const k = $('measType').value, m = MT[k], auto = measMode() === 'auto';
+    txt('measVLabel', m.v);
+    if (resetVals) {
+      $('measV').value = +m.def().toFixed(3);
+      $('measCx').value = +(cfg.stock.x / 2).toFixed(3); $('measCy').value = +(cfg.stock.y / 2).toFixed(3);
+    }
+    $('measZL').hidden = !m.z;
+    $('measCxL').hidden = $('measCyL').hidden = !(m.c && auto);
+    $('measFig').innerHTML = measSvg(k);
+    const g = 'G' + (sim.modal.wcs || 54);
+    const how = auto
+      ? tl('<b>自動</b>：素材 {0}×{1} と今の {2}（左手前・上面が原点のつもり）から、近くまで動いてから測ります。', cfg.stock.x, cfg.stock.y, g) + (m.c ? tl('中心 X・Y に、だいたいの中心の位置を入れます。') : '')
+      : tl('<b>今の位置から</b>：') + m.here;
+    $('measHow').innerHTML = m.what + '<br>' + how + '<br>' + m.val + (m.z ? tl('、深さ Z＝側面を当てる高さ（上面が 0 なら −5 など）') : '');
+  }
+  $('measType').onchange = () => { measUpdate(true); sim.lastMeas = null; };
+  document.querySelectorAll('input[name=measMode]').forEach((r) => { r.onchange = () => measUpdate(false); });
+  measUpdate(true);
   function renderMeas() {
     const T = sim.tool, on = isProbe(T), t = toolOf(T);
     const led = !on ? '' : (performance.now() - sim.probeT < 400 || sim.touching) ? 'hit' : 'ready';
     $('probeLed').className = 'led ' + led;
-    const pt = tools.find((x) => x.type === 'probe');
+    const pt = probeTool();
     txt('probeState', on ? tl('T{0} タッチプローブ　球 φ{1}（D{2} = {3}）　{4}', T, t.dia, T, Dval(T).toFixed(3), led === 'hit' ? tl('接触中') : tl('待機'))
-      : pt ? tl('主軸にプローブがありません（T{0} M06 で付けます）', pt.t) : tl('工具表にタッチプローブがありません（工具表で種類を「タッチプローブ」に）'));
+      : pt ? tl('主軸にプローブがありません（［プローブを付ける］）') : tl('工具表にタッチプローブがありません（工具表で種類を「タッチプローブ」に）'));
+    $('btnProbeMount').disabled = on;
     for (const a of AX) {
       txt('skM' + a, sim.skipM ? f3(sim.skipM[a]) : '—');
       txt('skW' + a, f3(sim.skipW[a]));
     }
-    const v = (n) => (sim.mvars[n] === undefined ? '  —   ' : sim.mvars[n].toFixed(3));
-    txt('measRes', tl('結果 #130 {0}  #131 {1}\n     #132 {2}  #133 {3}', v(130), v(131), v(132), v(133)));
+    txt('measRes', measResult());
   }
-  const MEAS_V = { z: tl('面の位置'), xp: tl('面の位置'), xm: tl('面の位置'), yp: tl('面の位置'), ym: tl('面の位置'), bore: tl('穴径 D'), boss: tl('ボス径 D'), corner: tl('角 X=Y'),
-    webx: tl('幅 W'), weby: tl('幅 W'), slotx: tl('幅 W'), sloty: tl('幅 W') };
-  const SIZED = ['bore', 'boss', 'webx', 'weby', 'slotx', 'sloty'];
-  $('measType').onchange = () => {
-    const k = $('measType').value;
-    txt('measVLabel', MEAS_V[k]);
-    if (SIZED.includes(k)) { if (!(+$('measV').value > 0)) $('measV').value = k === 'bore' || k === 'boss' ? 30 : 50; } else if (+$('measV').value === 30 || +$('measV').value === 50) $('measV').value = 0;
-    $('measZ').disabled = !['bore', 'boss', 'corner', 'webx', 'weby', 'slotx', 'sloty'].includes(k);
-  };
-  $('measType').onchange();
-  $('btnMeasMdi').onclick = () => {
-    const k = $('measType').value, v = +$('measV').value, z = +$('measZ').value, S = $('measWcs').value;
-    if (!isProbe(sim.tool)) { const pt = tools.find((x) => x.type === 'probe'); addMsg('warn', pt ? tl('先に T{0} M06 でプローブを主軸に付けて、測る所の近くへ動かしてください', pt.t) : tl('工具表にタッチプローブがありません')); return; }
-    if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中は入れられません（RESET してから）')); return; }
-    if (SIZED.includes(k) && !(v > 0)) { addMsg('warn', tl('径・幅は 0 より大きい値を入れてください')); return; }
+  // 結果を種類に合わせた言葉で（#130〜#133）
+  function measResult() {
+    const L = sim.lastMeas, v = (n) => sim.mvars[n];
+    if (!L) return '';
+    if (sim.alarm) return tl('測定が止まりました（アラーム）。原因を直して［RESET］');
+    const busyNow = isAuto() && sim.run !== 'reset';
+    if (v(130) === undefined) return busyNow ? tl('測定中…') : '';
+    const n = (x) => (x === undefined ? '—' : (x >= 0 ? ' ' : '') + x.toFixed(3));
+    const d = (x) => (x === undefined ? '—' : (x >= 0 ? '+' : '') + x.toFixed(3));
+    const k = L.k, ax = { z: 'Z', xp: 'X', xm: 'X', yp: 'Y', ym: 'Y', webx: 'X', slotx: 'X', weby: 'Y', sloty: 'Y' }[k];
+    let r;
+    if (['z', 'xp', 'xm', 'yp', 'ym'].includes(k)) r = tl('面の位置 {0} = {1}（予定との差 {2}）', ax, n(v(130)), d(v(131)));
+    else if (k === 'corner') r = tl('角 X = {0}　Y = {1}', n(v(130)), n(v(131)));
+    else if (k === 'bore' || k === 'boss') r = tl('中心 X = {0}　Y = {1}\n径 = {2}（予定との差 {3}）', n(v(130)), n(v(131)), n(v(132)), d(v(133)));
+    else r = tl('中心 {0} = {1}\n幅 = {2}（予定との差 {3}）', ax, n(v(130)), n(v(132)), d(v(133)));
+    if (L.S && !busyNow) r += '\n' + tl('→ G{0} の原点を書き換えました（［ワーク座標］で確認）', 53 + +L.S);
+    return (busyNow ? tl('測定中…') + '\n' : tl('測定結果（測ったときのワーク座標）') + '\n') + r;
+  }
+  /** 選んだ測定のプログラム（MDI に入れる文） */
+  function measProgram(forceAuto, tNo) {
+    const k = $('measType').value, m = MT[k], v = +$('measV').value, z = +$('measZ').value, S = $('measWcs').value;
+    const cx = +$('measCx').value, cy = +$('measCy').value, auto = forceAuto || measMode() === 'auto';
+    if ((k === 'bore' || k === 'boss' || k.startsWith('web') || k.startsWith('slot')) && !(v > 0)) { addMsg('warn', tl('径・幅は 0 より大きい値を入れてください')); return null; }
+    if (m.z && !(z < 0) && k !== 'boss') addMsgOnce('measz', 'warn', tl('深さ Z は上面より下（マイナス）にします'));
     const nf = (x) => { const r = Math.round(x * 1000) / 1000; return (Object.is(r, -0) ? 0 : r).toFixed(3).replace(/0+$/, ''); };
     const s = S ? ' S' + S : '';
-    const body = {
+    const call = {
       z: `G65 P9702 Z${nf(v)}${s}`, xp: `G65 P9702 X${nf(v)}${s}`, xm: `G65 P9702 X${nf(v)}${s}`, yp: `G65 P9702 Y${nf(v)}${s}`, ym: `G65 P9702 Y${nf(v)}${s}`,
       bore: `G65 P9703 D${nf(v)} Z${nf(z)}${S ? ' X0. Y0.' + s : ''}`, boss: `G65 P9704 D${nf(v)} Z${nf(z)}${S ? ' X0. Y0.' + s : ''}`,
       webx: `G65 P9708 X${nf(v)} Z${nf(z)}${S ? ' C0.' + s : ''}`, weby: `G65 P9708 Y${nf(v)} Z${nf(z)}${S ? ' C0.' + s : ''}`,
-      slotx: `G65 P9708 X${nf(v)} Z${nf(z)} I1.${S ? ' C0.' + s : ''}`, sloty: `G65 P9708 Y${nf(v)} Z${nf(z)} I1.${S ? ' C0.' + s : ''}`, corner: `G65 P9705 X${nf(v)} Y${nf(v)} Z${nf(z)}${s}`,
+      slotx: `G65 P9708 X${nf(v)} Z${nf(z)} I1.${S ? ' C0.' + s : ''}`, sloty: `G65 P9708 Y${nf(v)} Z${nf(z)} I1.${S ? ' C0.' + s : ''}`,
+      corner: `G65 P9705 X${nf(v)} Y${nf(v)} Z${nf(z)}${s}`,
     }[k];
-    const T = sim.tool;
+    const T = tNo || sim.tool, g = sim.modal.wcs || 54, lines = [`G90 G17 G40 G80 G${g} G43 H${T}`];
+    if (auto) {   // 素材の寸法から、測る所の近くまで（上で XY → 保護移動で下げる）
+      const sx = cfg.stock.x, sy = cfg.stock.y, gap = Dval(T) + 7, safe = 'Z30.';
+      lines.push(`G0 ${safe} (${tl('上へ')})`);
+      const near = {
+        z: [`G0 X${nf(sx / 2)} Y${nf(sy / 2)}`, 'G65 P9701 Z5.'],
+        xp: [`G0 X${nf(v - gap)} Y${nf(sy / 2)}`, `G65 P9701 Z${nf(z)}`], xm: [`G0 X${nf(v + gap)} Y${nf(sy / 2)}`, `G65 P9701 Z${nf(z)}`],
+        yp: [`G0 X${nf(sx / 2)} Y${nf(v - gap)}`, `G65 P9701 Z${nf(z)}`], ym: [`G0 X${nf(sx / 2)} Y${nf(v + gap)}`, `G65 P9701 Z${nf(z)}`],
+        corner: [`G0 X${nf(v + 8)} Y${nf(v + 8)}`, 'G65 P9701 Z5.'],
+        bore: [`G0 X${nf(cx)} Y${nf(cy)}`, 'G65 P9701 Z5.'], slotx: [`G0 X${nf(cx)} Y${nf(cy)}`, 'G65 P9701 Z5.'], sloty: [`G0 X${nf(cx)} Y${nf(cy)}`, 'G65 P9701 Z5.'],
+        boss: [`G0 X${nf(cx)} Y${nf(cy)}`, 'G65 P9701 Z10.'],
+        webx: [`G0 X${nf(sx / 2)} Y${nf(sy / 2)}`, 'G65 P9701 Z10.'], weby: [`G0 X${nf(sx / 2)} Y${nf(sy / 2)}`, 'G65 P9701 Z10.'],
+      }[k];
+      lines.push(...near, call, `G0 ${safe}`);
+    } else lines.push(call);
+    return { text: lines.join('\n'), call, k, S };
+  }
+  function probeReady() {
+    if (sim.emg || sim.alarm) { addMsg('warn', tl('アラーム中です。［RESET］を押してください')); return false; }
+    if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中は入れられません（RESET してから）')); return false; }
+    if (!isProbe(sim.tool)) { addMsg('warn', probeTool() ? tl('先に［プローブを付ける］でプローブを主軸に付けてください') : tl('工具表にタッチプローブがありません')); return false; }
+    return true;
+  }
+  /** MDI に入れて（go なら）そのままサイクルスタート */
+  function runMdi(text, go) {
     setMode('MDI');
-    $('mdi').value = `G90 G17 G40 G80 G${sim.modal.wcs || 54} G43 H${T}
-${body}`;
-    addMsg('info', tl('MDI に入れました: {0}　（扉を閉めて［サイクルスタート］）', body));
+    $('mdi').value = text;
+    if (!go) return true;
+    if (sim.door > 0.05 || sim.doorTarget > 0) { addMsg('warn', tl('扉を閉めてから押してください（MDI には入れてあります）')); return false; }
+    cycleStart();
+    return true;
+  }
+  $('btnMeasMdi').onclick = () => {
+    if (!probeReady()) return;
+    const p = measProgram(); if (!p) return;
+    runMdi(p.text, false);
+    sim.lastMeas = { k: p.k, S: p.S };
+    for (const n of [130, 131, 132, 133]) delete sim.mvars[n];
+    addMsg('info', tl('MDI に入れました: {0}　（扉を閉めて［サイクルスタート］）', p.call));
   };
+  $('btnMeasRun').onclick = () => {
+    if (!probeReady()) return;
+    const p = measProgram(); if (!p) return;
+    sim.lastMeas = { k: p.k, S: p.S };
+    for (const n of [130, 131, 132, 133]) delete sim.mvars[n];
+    if (runMdi(p.text, true)) addMsg('info', tl('測定開始: {0}', p.call));
+  };
+  // 選んだ測定を、実機と同じ「測定プログラム」として一覧に作る（メモリ運転で走らせる）。
+  // 頭で、近づく位置・測る深さ・予定の値（原点にする値）・設定先をマクロ変数 #101〜 に書き、下はその変数だけで動く。結果は #120〜 に残す
+  function measVarProgram(pt) {
+    const k = $('measType').value, v = +$('measV').value, z = +$('measZ').value, S = $('measWcs').value;
+    const cx = +$('measCx').value, cy = +$('measCy').value, sx = cfg.stock.x, sy = cfg.stock.y;
+    if ((k === 'bore' || k === 'boss' || k.startsWith('web') || k.startsWith('slot')) && !(v > 0)) { addMsg('warn', tl('径・幅は 0 より大きい値を入れてください')); return null; }
+    const nf = (x) => { const r = Math.round(x * 1000) / 1000; return (Object.is(r, -0) ? 0 : r).toFixed(3).replace(/0+$/, ''); };
+    const gap = (Dval(pt.t) || 3) + 7;
+    const V = [];   // [番号, 値, 説明]
+    const add = (n, val, c) => V.push([n, val, c]);
+    let ax = 0, ay = 0, az = 5, call = '', res = [];
+    const face = { z: ['Z', 0], xp: ['X', -1], xm: ['X', 1], yp: ['Y', -1], ym: ['Y', 1] }[k];
+    if (face) {
+      const [A, side] = face;
+      ax = A === 'X' ? v + side * gap : sx / 2; ay = A === 'Y' ? v + side * gap : sy / 2; az = A === 'Z' ? 5 : z;
+      add(105, v, tl('面の予定の {0}（原点にする値）', A));
+      call = `G65 P9702 ${A}#105 S#109`;
+      res = [[120, 130, tl('測った面の位置')], [121, 131, tl('予定との差')]];
+    } else if (k === 'corner') {
+      ax = v + 8; ay = v + 8;
+      add(104, z, tl('側面を測る深さ')); add(105, v, tl('角の予定の X（原点にする値）')); add(106, v, tl('角の予定の Y（原点にする値）'));
+      call = 'G65 P9705 X#105 Y#106 Z#104 S#109';
+      res = [[120, 130, tl('角の X')], [121, 131, tl('角の Y')]];
+    } else if (k === 'bore' || k === 'boss') {
+      ax = cx; ay = cy; az = k === 'boss' ? 10 : 5;
+      add(104, z, tl('測る深さ')); add(105, v, tl('予定の径')); add(106, 0, tl('中心を原点の X いくつにするか')); add(107, 0, tl('中心を原点の Y いくつにするか'));
+      call = `G65 P${k === 'bore' ? 9703 : 9704} D#105 Z#104 X#106 Y#107 S#109`;
+      res = [[120, 130, tl('中心 X')], [121, 131, tl('中心 Y')], [122, 132, tl('径')], [123, 133, tl('径の予定との差')]];
+    } else {   // 幅・溝
+      const isX = k.endsWith('x'), slot = k.startsWith('slot');
+      ax = slot ? cx : sx / 2; ay = slot ? cy : sy / 2; az = slot ? 5 : 10;
+      add(104, z, tl('測る深さ')); add(105, v, tl('予定の幅')); add(106, 0, tl('中心を原点のいくつにするか'));
+      call = `G65 P9708 ${isX ? 'X' : 'Y'}#105 Z#104 C#106 S#109${slot ? ' I1.' : ''}`;
+      res = [[120, 130, tl('中心')], [122, 132, tl('幅')], [123, 133, tl('幅の予定との差')]];
+    }
+    const head = [[101, ax, tl('近づく位置 X')], [102, ay, tl('近づく位置 Y')], [103, az, tl('保護移動で下ろす Z')]];
+    const g = sim.modal.wcs || 54;
+    const name = $('measType').selectedOptions[0].textContent;
+    const n = nextFree(1200), O = 'O' + String(n).padStart(4, '0');
+    const L = ['%', `${O} (PROBE PROGRAM)`, `(${tl('タッチプローブ測定プログラム')}: ${name})`,
+      `(${tl('手順: モード メモリ → 扉を閉める → サイクルスタート。シングルブロックで 1 行ずつ確かめられる')})`,
+      `(--- ${tl('ここを書き換える。ワーク座標 G{0} で、左手前・上面が原点のつもり', g)} ---)`];
+    for (const [nn, val, c] of [...head, ...V]) L.push(`#${nn}=${nf(val)} (${c})`);
+    L.push(S ? `#109=${S} (${tl('設定先 1〜6 ＝ G54〜G59。設定しないときは #109=#0')})` : `#109=#0 (${tl('設定しない。G54 にするなら #109=1')})`);
+    L.push(`(--- ${tl('ここから下は変えなくてよい')} ---)`,
+      'G21 G17 G40 G49 G80 G90',
+      `G91 G28 Z0. (${tl('Z を上へ')})`,
+      `T${pt.t} M6 (${tl('タッチプローブに交換')})`,
+      `G90 G${g} G43 H${pt.t} G0 Z30. (${tl('工具長補正をして上へ')})`,
+      `G0 X#101 Y#102 (${tl('近づく位置へ')})`,
+      `G65 P9701 Z#103 (${tl('保護移動で下ろす')})`,
+      `${call} (${tl('測定。結果は #130〜#133')})`);
+    for (const [to, from, c] of res) L.push(`#${to}=#${from} (${c})`);
+    L.push('G0 Z30.', 'G91 G28 Z0.', 'G90', 'M30', '%');
+    return { text: L.join('\n'), k, S };
+  }
+  $('btnMeasProg').onclick = () => {
+    const pt = probeTool();
+    if (!pt) { addMsg('warn', tl('工具表にタッチプローブがありません（工具表で種類を「タッチプローブ」に）')); return; }
+    if (busy()) return;
+    const p = measVarProgram(pt); if (!p) return;
+    sim.lastMeas = { k: p.k, S: p.S };
+    for (const k2 of [130, 131, 132, 133]) delete sim.mvars[k2];
+    if (sim.mode !== 'EDIT') setMode('EDIT');
+    const o = addProg(p.text);
+    if (o) addMsg('info', tl('測定プログラム {0} を作りました。頭の #101〜#109 で位置・深さ・予定の値・設定先を変えられます。モード［メモリ］→ 扉を閉める →［サイクルスタート］で走らせます', progLabel(o)));
+  };
+  $('btnProbeMount').onclick = () => {
+    const pt = probeTool();
+    if (!pt) { addMsg('warn', tl('工具表にタッチプローブがありません（工具表で種類を「タッチプローブ」に）')); return; }
+    if (isProbe(sim.tool)) { addMsg('info', tl('もう付いています')); return; }
+    if (sim.emg || sim.alarm) { addMsg('warn', tl('アラーム中です。［RESET］を押してください')); return; }
+    if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中は入れられません（RESET してから）')); return; }
+    if (runMdi(`G91 G28 Z0.\nT${pt.t} M6\nG90`, true)) addMsg('info', tl('プローブ T{0} に交換します', pt.t));
+  };
+  $('btnProbeUp').onclick = () => {
+    if (sim.emg || sim.alarm) { addMsg('warn', tl('アラーム中です。［RESET］を押してください')); return; }
+    if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中は入れられません（RESET してから）')); return; }
+    runMdi('G91 G28 Z0.\nG90', true);
+  };
+  $('btnProbeHelp').onclick = () => { $('helpDlg').hidden = false; const h = $('helpProbe'); if (h) h.scrollIntoView({ block: 'start' }); };
   function installProbeMacros(force) {
     let n = 0;
     for (const t of PROBE_MACROS) {
@@ -977,7 +1171,7 @@ ${body}`;
     if (!confirm(tl('プログラム一覧の O9701〜O9708 を、元の測定マクロで上書きします。よろしいですか？'))) return;
     commitEditor();
     installProbeMacros(true);
-    if (curO >= 9701 && curO <= 9707) { ta.value = curProg().text; renderGutter(); }
+    if (curO >= 9701 && curO <= 9708) { ta.value = curProg().text; renderGutter(); }
     compilePreview();
     addMsg('info', tl('測定マクロ O9701〜O9708 を入れ直しました'));
   };
@@ -1378,6 +1572,55 @@ ${body}`;
     const a = document.createElement('a'); a.href = url; a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  // ---- 状態（工具表・補正・ワーク座標・プログラム一覧・機械の位置・設定）をファイルに保存・読込、初期化 ----
+  const STATE_KEYS = ['cfg', 'tools', 'ofs', 'vars', 'progs', 'cur', 'machine'];
+  const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
+  $('btnStateSave').onclick = () => {
+    commitEditor(); saveMachine(); saveCfg();
+    const data = { app: 'mcsim2-state', ver: 1, saved: new Date().toLocaleString('sv-SE').slice(0, 16) };
+    for (const k of STATE_KEYS) data[k] = store.get('mcsim2.' + k, null);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = `mcsim_state_${stamp()}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    addMsg('ok', tl('状態をファイルに保存しました（工具表・補正・ワーク座標・プログラム {0} 本・機械の位置・設定）', progs.length));
+  };
+  const reopen = (msg) => {   // 保存した値で開き直す（電源の入れ直しと同じ）
+    noAutoSave = true;
+    sessionStorage.setItem('mcsim2.reopenMsg', msg);
+    location.reload();
+  };
+  $('btnStateLoad').onclick = () => {
+    if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中は読み込めません（RESET してから）')); return; }
+    $('stateInput').click();
+  };
+  $('stateInput').onchange = (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      let d;
+      try { d = JSON.parse(String(rd.result)); } catch (er) { d = null; }
+      if (!d || d.app !== 'mcsim2-state') { addMsg('warn', tl('{0} はこのシミュレータの状態ファイルではありません', file.name)); return; }
+      if (!confirm(tl('{0} の状態を読み込みます。今の工具表・補正・ワーク座標・プログラム一覧は置き換わります（ページを開き直します）。よろしいですか？', file.name))) return;
+      for (const k of STATE_KEYS) { if (d[k] !== null && d[k] !== undefined) store.set('mcsim2.' + k, d[k]); }
+      reopen(tl('状態ファイル {0} を読み込みました（保存 {1}）。ワークは新品です', file.name, String(d.saved || '').slice(0, 16).replace('T', ' ')));
+    };
+    rd.readAsText(file);
+  };
+  $('btnInit').onclick = () => {
+    if (!confirm(tl('初期化します：機械の位置・主軸の工具（T1）・ワーク（新品）・ワーク座標（G54 は素材の左手前上面、ほかは 0）・工具補正（工具表から測り直し）・マクロ変数 #500〜・加工数を最初の状態に戻します。\nプログラム一覧と工具表、素材の寸法、表示やパラメータの設定はそのままです。よろしいですか？'))) return;
+    commitEditor();
+    const z = () => new Array(100).fill(0);
+    const o = { wcs: {}, H: z(), Hw: z(), D: z(), Dw: z() };
+    for (let g = 54; g <= 59; g++) o.wcs[g] = { x: 0, y: 0, z: 0 };
+    o.wcs[54] = { x: +S0.x.toFixed(3), y: +S0.y.toFixed(3), z: +S0.z.toFixed(3) };
+    for (const t of tools) if (t.t < 100) { o.H[t.t] = SPEC.HOLDER_L + t.len; o.D[t.t] = t.dia / 2; }
+    store.set('mcsim2.ofs', o);
+    store.set('mcsim2.vars', {});
+    store.set('mcsim2.machine', { pos: { x: -262.47, y: -171.32, z: -118.65 }, tool: toolIdx[1] ? 1 : (tools[0] ? tools[0].t : 0) });
+    reopen(tl('初期化しました（機械の位置・ワーク・ワーク座標・工具補正・マクロ変数）'));
+  };
   $('btnHelp').onclick = () => { $('helpDlg').hidden = false; };
   $('btnCodes').onclick = () => { $('codesDlg').hidden = false; };
   $('helpClose').onclick = () => { $('helpDlg').hidden = true; };
@@ -1456,6 +1699,7 @@ ${body}`;
   v3.resize();
   if (!refAll()) addMsg('info', tl('電源投入（インクリメンタル検出器）。まず原点復帰：モード［原点復帰］で ＋Z → ＋X → ＋Y を押します'));
   else addMsg('info', tl('電源投入。アブソリュート検出器なので、電源を切る前の位置から原点復帰なしで運転できます'));
+  { const m = sessionStorage.getItem('mcsim2.reopenMsg'); if (m) { sessionStorage.removeItem('mcsim2.reopenMsg'); addMsg('ok', m); } }
   window.__sim = sim; window.__v3 = v3; window.__api = { cycleStart, reset, setMode, door, get stock() { return stock; }, ofs, compilePreview, get preview() { return preview; }, ovr };
   requestAnimationFrame(frame);
 })();

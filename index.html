@@ -19,12 +19,18 @@
   <div class="brand"><span class="logo">MC</span>マシニングセンタ シミュレータ<small>立形 V-560 ・ FANUC 系 NC ・ BT40 ・ ATC 14本</small></div>
   <div class="tb-actions">
     <select id="sampleSel" title="サンプルプログラム（編集モードで読み込み）"></select>
-    <button id="btnOpen">開く</button>
-    <button id="btnSave">保存</button>
+    <span class="tb-grp"><span class="tb-lbl">プログラム</span>
+      <button id="btnOpen" title="NC プログラムのファイル（.nc など）を読み込んで一覧に入れる">開く</button>
+      <button id="btnSave" title="左の欄のプログラムを .nc ファイルとしてダウンロード">保存</button></span>
+    <span class="tb-grp"><span class="tb-lbl">状態</span>
+      <button id="btnStateSave" title="工具表・補正・ワーク座標・プログラム一覧・機械の位置・設定をまとめて 1 つのファイル（.json）にダウンロード">保存</button>
+      <button id="btnStateLoad" title="保存した状態のファイル（.json）を読み込んで、その状態から始める">読込</button>
+      <button id="btnInit" title="機械の位置・ワーク・ワーク座標・補正などを初期の状態に戻す（プログラムと工具表はそのまま）">初期化</button></span>
     <button id="btnNewWork" title="素材を新品に交換（停止中のみ）">ワーク交換</button>
     <button id="btnCodes" title="使える G コード・M コードの一覧">G/M コード</button>
     <button id="btnHelp">使い方</button>
     <input type="file" id="fileInput" accept=".nc,.txt,.tap,.gcode,.ngc,.cnc,.eia,.min" hidden>
+    <input type="file" id="stateInput" accept=".json,application/json" hidden>
   </div>
 </header>
 
@@ -119,36 +125,55 @@
         </div>
         <div class="scr" id="scrMeas" hidden>
           <div class="probe-st"><i id="probeLed" class="led"></i><span id="probeState">—</span></div>
-          <table class="ofs-tbl meas-tbl">
-            <thead><tr><th></th><th>X</th><th>Y</th><th>Z</th></tr></thead>
-            <tbody>
-              <tr><th title="最後にプローブが触れた位置（機械座標）">接触 機械</th><td id="skMx">—</td><td id="skMy">—</td><td id="skMz">—</td></tr>
-              <tr><th title="G31 で止まった位置（ワーク座標）">#5061〜</th><td id="skWx">—</td><td id="skWy">—</td><td id="skWz">—</td></tr>
-            </tbody>
-          </table>
-          <div class="meas-res" id="measRes"></div>
-          <div class="meas-gen">
+          <div class="probe-btns">
+            <button id="btnProbeMount" title="Z を上げてからタッチプローブに交換（T□ M06 を MDI で実行。扉は閉めておく）">プローブを付ける</button>
+            <button id="btnProbeUp" title="G91 G28 Z0. で Z を上へ逃がす">Z を上へ</button>
+            <button id="btnProbeHelp" title="タッチプローブの使い方">使い方</button>
+          </div>
+          <div class="meas-row"><b class="stepno">1</b><span>測るもの</span>
             <select id="measType">
               <option value="z">上面 Z（真下を測る）</option>
               <option value="xp">X 面：左の面（+X 方向へ当てる）</option>
               <option value="xm">X 面：右の面（−X 方向へ当てる）</option>
               <option value="yp">Y 面：手前の面（+Y 方向へ当てる）</option>
               <option value="ym">Y 面：奥の面（−Y 方向へ当てる）</option>
+              <option value="corner">外側の角（左手前）</option>
               <option value="bore">穴の中心と径</option>
               <option value="boss">ボスの中心と径</option>
-              <option value="corner">外側の角（左手前）</option>
               <option value="webx">X 幅の中心（ウェブ：外側の 2 面）</option>
               <option value="weby">Y 幅の中心（ウェブ：外側の 2 面）</option>
               <option value="slotx">X 溝の中心（内側の 2 面）</option>
               <option value="sloty">Y 溝の中心（内側の 2 面）</option>
             </select>
-            <label><span id="measVLabel">面の位置</span><input id="measV" type="number" step="0.001" value="0"></label>
-            <label>深さ Z<input id="measZ" type="number" step="0.1" value="-5"></label>
-            <label>設定先<select id="measWcs"><option value="1">G54</option><option value="2">G55</option><option value="3">G56</option><option value="4">G57</option><option value="5">G58</option><option value="6">G59</option><option value="">設定しない</option></select></label>
-            <button id="btnMeasMdi" class="mini" title="この測定の G65 のブロックを MDI に入れる（サイクルスタートで実行）">MDI に入れる</button>
           </div>
-          <div class="row-btns"><button id="btnProbeMacros" class="mini" title="プログラム一覧に O9701〜O9708 を入れ直す">測定マクロ O9701〜O9708 を入れ直す</button></div>
-          <p class="note">手順：T20 M06 でプローブを付け、ジョグ・ハンドルで測る面の近くへ（側面・穴・ボスは深さまで下げなくてよい種類もあります）→ 種類を選んで［MDI に入れる］→ 扉を閉めて［サイクルスタート］。設定先を選ぶと、面は「面の位置」の値に、穴・ボス・幅・溝は中心が 0 に、角は「角 X=Y」の値になるよう原点を書き換えます。LED は緑＝待機、赤＝接触。</p>
+          <div class="meas-fig"><svg id="measFig" viewBox="0 0 160 96" aria-hidden="true"></svg><div id="measHow" class="meas-how"></div></div>
+          <div class="meas-row"><b class="stepno">2</b><span>近づけ方</span>
+            <label><input type="radio" name="measMode" value="auto" checked> 自動（素材の寸法から）</label>
+            <label><input type="radio" name="measMode" value="here"> 今の位置から</label>
+          </div>
+          <div class="meas-row meas-gen"><b class="stepno">3</b>
+            <label><span id="measVLabel">面の位置</span><input id="measV" type="number" step="0.001" value="0"></label>
+            <label id="measZL">深さ Z<input id="measZ" type="number" step="0.1" value="-5"></label>
+            <label id="measCxL">中心 X<input id="measCx" type="number" step="0.1" value="50"></label>
+            <label id="measCyL">中心 Y<input id="measCy" type="number" step="0.1" value="40"></label>
+            <label>設定先<select id="measWcs"><option value="1">G54</option><option value="2">G55</option><option value="3">G56</option><option value="4">G57</option><option value="5">G58</option><option value="6">G59</option><option value="">設定しない</option></select></label>
+          </div>
+          <div class="probe-btns">
+            <button id="btnMeasRun" class="go" title="測定のプログラムを MDI に入れて、そのままサイクルスタート">測定開始</button>
+            <button id="btnMeasMdi" title="測定のプログラムを MDI に入れるだけ（中身を見てから自分でサイクルスタート）">MDI に入れる</button>
+            <button id="btnMeasProg" title="この測定を、実機と同じ測定プログラム（プローブ交換〜M30）として一覧に作る。メモリ運転で走らせる">プログラムにする</button>
+          </div>
+          <div class="meas-res" id="measRes"></div>
+          <details class="meas-more"><summary>接触位置・測定マクロ</summary>
+            <table class="ofs-tbl meas-tbl">
+              <thead><tr><th></th><th>X</th><th>Y</th><th>Z</th></tr></thead>
+              <tbody>
+                <tr><th title="最後にプローブが触れた位置（機械座標）">接触 機械</th><td id="skMx">—</td><td id="skMy">—</td><td id="skMz">—</td></tr>
+                <tr><th title="G31 で止まった位置（ワーク座標）">#5061〜</th><td id="skWx">—</td><td id="skWy">—</td><td id="skWz">—</td></tr>
+              </tbody>
+            </table>
+            <div class="row-btns"><button id="btnProbeMacros" class="mini" title="プログラム一覧に O9701〜O9708 を入れ直す">測定マクロ O9701〜O9708 を入れ直す</button></div>
+          </details>
         </div>
         <div class="scr" id="scrAlm" hidden>
           <ul id="almList" class="alm-list"></ul>
@@ -295,12 +320,43 @@
       <li>アラームは CNC 画面の［アラーム］に出ます。原因を直して［RESET］。</li>
       <li>工具経路（早送り＝橙の点線、切削送り＝水色）は、3D 画面右の［経路］ボタンかキー <b>P</b> で表示・非表示を切り替えます。</li>
     </ol>
-    <h3>タッチプローブで原点を取る</h3>
+    <h3 id="helpProbe">タッチプローブで原点を取る・測る</h3>
+    <p>やり方は 4 通りあります。A はボタンだけで試せます。実機と同じ練習は B（測定プログラムを走らせる）です。</p>
+    <p><b>A. ［プローブ］画面のボタンで測る</b></p>
     <ol>
-      <li><b>手動</b>：<code>T20 M6</code> でプローブを付け、ジョグ・ハンドルで面に当てます（触れると軸が止まり、LED が赤）。CNC 画面［ワーク座標］で G5□ の軸のセルを選び、<code>X-3.</code>（球の半径の分）や <code>Z0</code> を入れて［測定］。</li>
-      <li><b>プログラム</b>：測定マクロ <code>G65 P9702 Z0. S1</code>（片面）、<code>P9703</code>（穴）、<code>P9704</code>（ボス）、<code>P9705</code>（外側の角）、<code>P9708</code>（幅の中心：ウェブ・溝）。CNC 画面［プローブ］で種類を選ぶと MDI に入れられます。中身は G31（スキップ）とマクロで書いてあり、一覧の O9701〜O9708 で読めます。</li>
-      <li>サンプル「タッチプローブ：…」に、測ってから加工する例、加工した穴を測る例、ワーク寸法を変数（#101〜）にして中心を原点にする例があります。</li>
+      <li>CNC 画面の下の［プローブ］を押し、［プローブを付ける］（扉は閉めておく。T20 M06 が動きます）。</li>
+      <li><b>1 測るもの</b>を選ぶと、図と説明が出ます（上面・左右前後の面・外側の角・穴・ボス・幅・溝）。</li>
+      <li><b>2 近づけ方</b>：「自動」は素材の寸法と今のワーク座標から近くまで動いてから測ります（ワーク座標がだいたい合っていればよい）。「今の位置から」は、ジョグ・ハンドルで先に測る所の近くへ置いておきます（実機と同じやり方）。</li>
+      <li><b>3 値</b>：面の予定の位置（ふつう 0、右の面なら素材の幅）、穴やボスの径、溝や幅の寸法、側面を測る深さ Z。<b>設定先</b>を選ぶと、測った面がその値に、穴・ボス・幅・溝は中心が 0 になるよう原点を書き換えます。</li>
+      <li>［測定開始］で動きます。結果は画面の下に「面の位置」「中心」「径」「幅」と予定との差で出ます。［MDI に入れる］なら、中身（G65 の行）を見てから自分でサイクルスタートできます。</li>
     </ol>
+    <p><b>B. 実機と同じ「測定プログラム」を走らせる</b>（現場でいちばん多いやり方）</p>
+    <ol>
+      <li><b>段取り</b>：ワークをバイスに付け、ワーク座標（G54）に<b>だいたいの値</b>を入れておく（図面の寸法から、または C の手当てで）。プローブはその近くへ自動で動くので、数 mm ずれていてかまいません。</li>
+      <li><b>測定プログラムを作る</b>：［プローブ］画面で測るものと値を選び［プログラムにする］→ 一覧に O1200 番台ができます。実機の測定プログラムと同じく、頭で<b>マクロ変数</b>に値を書き、下はその変数だけで動きます：#101・#102＝近づく位置、#103＝保護移動で下ろす Z、#104＝測る深さ、#105〜＝予定の値（原点にする値）や径・幅、#109＝設定先（1＝G54、#0＝設定しない）。測った結果は #120〜 に残ります。ワークが変わったら頭の変数だけ書き換えます。自分で書いても、サンプル「タッチプローブ：…」を読んでもかまいません。</li>
+      <li><b>走らせる</b>：モード［メモリ］→ 扉を閉める →［サイクルスタート］。はじめは［シングルブロック］を ON にして 1 行ずつ確かめると、どこで何をしているか分かります（マクロの中は O9701〜O9708 の行が光ります）。</li>
+      <li><b>結果を見る</b>：［プローブ］画面の結果、［ワーク座標］画面（設定先を選んだら G54 が書き換わっている）、メッセージ欄。</li>
+      <li><b>加工する</b>：続けて加工プログラムを走らせます。慣れたら、測定の行を加工プログラムの頭に入れて、1 本で「測ってから削る」にします（サンプル O1100 の形）。</li>
+    </ol>
+    <p><b>C. 手で当てて原点を入れる</b>：ジョグ・ハンドルで面に当てます（触れると軸が止まり、LED が赤）。CNC 画面［ワーク座標］で G5□ の軸のセルを選び、<code>X-3.</code>（左の面に球を当てたとき、球の半径の分）や <code>Z0</code> を入れて［測定］。</p>
+    <p><b>D. 自分のプログラムに書く</b>：プローブを付けて G43 H で工具長補正をしてから、測定マクロを G65 で呼びます。</p>
+    <pre class="help-code">T20 M6
+G54 G90 G0 X50. Y40.
+G43 H20 Z30.
+G65 P9701 Z5.            (保護移動：途中で当たれば止まる)
+G65 P9702 Z0. S1         (上面を測って G54 の Z を合わせる)
+G65 P9705 X0. Y0. Z-5. S1 (左手前の角 → G54 の X Y)
+G65 P9703 D30. Z-5.      (穴の径と中心を測るだけ)</pre>
+    <table class="codes">
+      <tr><th>P9702</th><td>片面。X・Y・Z のどれか 1 つに面の予定位置。プローブは面の近く（10mm 以内）に置いて呼ぶ</td></tr>
+      <tr><th>P9703 / P9704</th><td>穴 / ボス。D＝径、Z＝測る深さ、X Y＝中心の予定（S を付けると中心がこの値になる）</td></tr>
+      <tr><th>P9705</th><td>外側の角。角の近くの上（材料の上）に置いて呼ぶ。X Y＝角の予定、Z＝深さ</td></tr>
+      <tr><th>P9708</th><td>幅の中心。X か Y に幅、Z＝深さ、I1 で溝、C＝中心の予定</td></tr>
+      <tr><th>共通</th><td>S1〜S6 ＝ G54〜G59 を書き換え、Q＝いき過ぎ量。結果 #130〜#133。中身は一覧の O9701〜O9708 で読めます</td></tr>
+    </table>
+    <p>サンプル「タッチプローブ：…」に、測ってから加工する例、加工した穴を測る例、ワーク寸法を変数（#101〜）にして中心を原点にする例があります。</p>
+    <h3>状態の保存・読み込み・初期化</h3>
+    <p>工具表・補正・ワーク座標・プログラム一覧・マクロ変数・機械の位置と主軸の工具・設定は、ブラウザに自動で保存されています。上の［状態 保存］で 1 つのファイル（.json）にダウンロードし、［読込］でそのファイルから戻せます（別の PC やブラウザへ持っていくときにも）。削ったワークの形は入りません（読み込むと新品）。［初期化］は機械の位置・ワーク・ワーク座標・工具補正・マクロ変数・加工数を最初の状態に戻します。プログラムと工具表は消えません。</p>
     <h3>プログラム</h3>
     <p>左上の一覧で O 番号ごとに何本でも持てます（［新規］［コピー］［削除］）。選んでいるものがメモリ運転の対象です。サンプル・ファイルを読み込むと一覧に追加されます。M98 P□□□□ で一覧の別のプログラムを呼べます。</p>
     <p>使える G・M コードは上の［G/M コード］ボタンで見られます。</p>
