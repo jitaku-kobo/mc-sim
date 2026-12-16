@@ -507,7 +507,7 @@
     }
     return { hit: false };
   }
-  function touchProbe(m) { sim.probeT = performance.now(); sim.skipM = { ...m }; }
+  function touchProbe(m) { sim.probeT = sim.clock || performance.now(); sim.skipM = { ...m }; }
   /** プローブを付けての移動：触れたら止まる（手動）／アラーム（G31 以外の自動運転）。本体の衝突も見る */
   function moveProbe(p, q, opt, tool) {
     const c = probeContact(p, q, sim.tool);
@@ -1075,7 +1075,7 @@
   measUpdate(true);
   function renderMeas() {
     const T = sim.tool, on = isProbe(T), t = toolOf(T);
-    const led = !on ? '' : (performance.now() - sim.probeT < 400 || sim.touching) ? 'hit' : 'ready';
+    const led = !on ? '' : (probeLit() || sim.touching) ? 'hit' : 'ready';
     $('probeLed').className = 'led ' + led;
     const pt = probeTool();
     txt('probeState', on ? tl('T{0} タッチプローブ　球 φ{1}（D{2} = {3}）　{4}', T, t.dia, T, Dval(T).toFixed(3), led === 'hit' ? tl('接触中') : tl('待機'))
@@ -1859,7 +1859,7 @@
     return {
       pos: sim.pos, toolNo: sim.tool, tools: toolIdx, spin: Math.sign(sim.sAct), S: Math.abs(sim.sAct), cool: sim.cool, door: sim.door,
       atc, tsel: sim.tsel, removed: cfg.view.chips ? sim.frameRemoved : 0,
-      probeLed: !isProbe(sim.tool) ? 'off' : (performance.now() - sim.probeT < 400 || sim.touching) ? 'hit' : 'ready',
+      probeLed: !isProbe(sim.tool) ? 'off' : (probeLit() || sim.touching) ? 'hit' : 'ready',
       heightAt: (x, y) => stock.heightAt(x, y),
       lamp: sim.emg || sim.alarm ? 'alarm' : sim.run === 'run' ? 'run' : (sim.run === 'hold' || sim.run === 'stop' || sim.done) ? 'stop' : 'off',
       screen: uiTick ? {
@@ -1871,7 +1871,10 @@
   }
   let lastScreen = {}, uiTick = false;
   let last = performance.now(), lastUI = 0;
+  // プローブのランプ：触れてから 0.5 秒は赤（時計は画面のコマの時刻。1 コマずつ撮る録画でも同じ長さに見える）
+  const probeLit = () => (sim.clock || performance.now()) - sim.probeT < 500;
   function frame(now) {
+    sim.clock = now;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     sim.frameRemoved = 0;

@@ -703,7 +703,7 @@ window.I18N_DICT = {
   'Y 溝の中心（内側の 2 面）': ['Y slot center (2 inner faces)', 'Y 槽中心（内侧 2 面）'],
   '幅 W': ['Width W', '宽度 W'],
   '径・幅は 0 より大きい値を入れてください': ['Enter a diameter/width greater than 0', '直径・宽度请输入大于 0 的值'],
-  'タッチプローブ：ワーク寸法を変数で（中心・上面を原点に、幅を確認）': ['Touch probe: work size in variables (center/top as origin, check widths)', '测头：用变量指定工件尺寸（以中心・上表面为原点，确认宽度）'],
+  'タッチプローブ：ワーク寸法を変数で（中心・上面を G55 に写す、幅を確認）': ['Touch probe: work size in variables (copy center/top to G55, check widths)', '测头：用变量指定工件尺寸（将中心・上表面写入 G55，确认宽度）'],
   // ===== プローブ画面（ボタン測定・測定プログラム）・状態の保存 =====
   'タッチプローブで原点を取る・測る':
     ['Setting the origin and measuring with the touch probe',
