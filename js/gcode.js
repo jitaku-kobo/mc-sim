@@ -368,6 +368,12 @@
 
     // ---- 1 ブロックずつ実行（サブプログラムの呼び出しで行が前後する）----
     const stack = [];
+    // 各ブロックに top＝メインプログラムでの行（サブプログラム・マクロの中なら、それを呼んだメインの行）を付ける
+    const pushStep = steps.push.bind(steps);
+    steps.push = (...a) => {
+      for (const s of a) if (s && s.top === undefined) { s.top = stack.length ? stack[0].ret - 1 : s.line; s.chain = stack.map((f) => f.num); }   // chain＝呼び出しの道すじ（O 番号）
+      return pushStep(...a);
+    };
     let pc = mainStart, count = 0;
     const inMain = () => stack.length === 0;
     while (pc < lines.length && !ended) {

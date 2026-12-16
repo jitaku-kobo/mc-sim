@@ -63,7 +63,7 @@ select, input[type=number] {
 .editor {
   flex: 1; display: flex; min-height: 0; background: #0b0f14;
   border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
-  font-family: var(--mono); font-size: 13px;
+  font-family: var(--mono); font-size: 13px; position: relative;
 }
 .gutter {
   width: 52px; flex: none; overflow: hidden; color: #56626e; text-align: right;
@@ -373,3 +373,20 @@ body[data-state=run] .viewport { box-shadow: inset 0 0 0 2px #1f8f4c; }
 .meas-tabs button.on { background: #3a5a80; color: #fff; }
 .meas-mode-how { font-size: 11.5px; color: #e8c547; font-family: "Yu Gothic UI", Meiryo, sans-serif; margin-bottom: 2px; }
 #measApRow input { width: 70px; }
+/* 実行中の行：サブプログラム・マクロの中は呼んだ行を黄色で、右端に今の場所 */
+.hl.sub { background: rgba(232, 197, 71, .14); border-left-color: #e8c547; }
+#hlSub { position: absolute; right: 8px; top: 1px; font-size: 11px; line-height: 17px; color: #e8c547; background: #11161c; padding: 0 5px; border-radius: 3px; }
+#hlSub:empty { display: none; }
+/* サブプログラム・マクロの中身（実行中だけ、左の欄に重ねて出す） */
+.sub-view { position: absolute; inset: 0; display: flex; flex-direction: column; background: #0b0f14; z-index: 3; }
+.sub-body { flex: 1; overflow: auto; padding: 6px 0 40px; line-height: 20px; }
+.sub-body .sl { display: flex; white-space: pre; }
+.sub-body .n { width: 52px; flex: none; text-align: right; padding-right: 6px; color: #56626e; margin-right: 8px; border-right: 1px solid var(--line); background: #0f141a; }
+.sub-body .t { color: #cfd8e0; }
+.sub-body .sl.cur { background: rgba(63, 182, 255, .22); }
+.sub-body .sl.cur .n { color: #fff; background: #1f4a6e; }
+/* 左の欄の上の帯：今のプログラム */
+.prog-state { font-size: 12px; padding: 3px 10px; background: #18202a; color: #c9d6e2; border-top: 1px solid var(--line); font-family: var(--mono); }
+.prog-state[data-k=run] { background: #173022; color: #8fe0a8; }
+.prog-state[data-k=sub] { background: #2c2510; color: #ffe2a0; }
+.prog-state[data-k=edit] { background: #1d2a3a; color: #9cc8f0; }

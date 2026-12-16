@@ -219,6 +219,7 @@
     sim.run = r;
     document.body.dataset.state = sim.emg ? 'emg' : sim.alarm ? 'alarm' : r;
     ta.readOnly = !(sim.mode === 'EDIT' && !isAuto());
+    for (const id of ['progSel', 'btnNewProg', 'btnCopyProg', 'btnDelProg']) $(id).disabled = isAuto();   // 運転中はプログラムを選び替えない
     $('editHint').hidden = sim.mode === 'EDIT';
   }
   function raise(msg, opt = {}) {
@@ -619,7 +620,15 @@
     }
     if (!refAll()) { raise(tl('PS0224 原点復帰が完了していません（モード［原点復帰］で +Z → +X → +Y）')); return; }
     const mdi = sim.mode === 'MDI';
-    const src = mdi ? $('mdi').value + '\n' + libSrc(null) : buildSrc();
+    let src;
+    if (mdi) {   // MDI ＋ 一覧のプログラム（サブプログラム・マクロ用）。行の対応は MDI の行数だけずらす
+      const m = $('mdi').value, n = m.split('\n').length, lib = libSrc(null);
+      src = m + '\n' + lib;
+      sim.runLib = { base: n, map: libMap.map((x) => ({ ...x, start: x.start + n, end: x.end + n })) };
+    } else {
+      src = buildSrc();
+      sim.runLib = { base: mainLines, map: libMap.map((x) => ({ ...x })) };
+    }
     if (!src.trim()) { addMsg('warn', mdi ? tl('MDI に入力がありません') : tl('プログラムが空です')); return; }
     const o = ncOpts(mdi);
     sim.runOpts = { src, o: { ...o, vars: { ...o.vars } } };   // G31 の結果が予測と違ったとき、同じ条件で解析し直すため
@@ -708,17 +717,65 @@
     gutter.innerHTML = parts.join('');
     gutter.scrollTop = ta.scrollTop;
   }
+  // 左の欄で光らせる行：メインの行はそのまま、サブプログラム・マクロの中なら呼んだ行（黄色）＋「→ O9702 12行目」
+  function hlLine() {
+    const ln = sim.src === 'MEM' && isAuto() ? curLine() : -1;
+    if (ln < 0) return { ln: -1 };
+    if (ln < mainLines) return { ln };
+    const top = sim.curStep && sim.curStep.top !== undefined ? sim.curStep.top : -1, L = libLine(ln);
+    return { ln: top >= 0 && top < mainLines ? top : -1, sub: L ? tl('→ {0} {1}行', L.label, L.local + 1) : '→' };
+  }
   function positionHL() {
-    let ln = sim.src === 'MEM' && isAuto() ? curLine() : -1;
-    if (ln >= mainLines) ln = -1;
+    const h = hlLine(), ln = h.ln;
     if (ln < 0) { hl.style.display = 'none'; return; }
     hl.style.display = 'block';
+    hl.classList.toggle('sub', !!h.sub);
+    txt('hlSub', h.sub || '');
     hl.style.top = PAD + ln * LH - ta.scrollTop + 'px';
+  }
+  // サブプログラム・マクロに入ったら、左の欄にその中身を出して実行中の行を光らせる（実機のプログラム画面と同じ。読むだけ）
+  let subShown = null, subCur = -1;
+  function renderSubView(L) {
+    const v = $('subView');
+    if (!L) { if (!v.hidden) { v.hidden = true; subShown = null; subCur = -1; } return; }
+    const p = progs.find((x) => x.o === L.o);
+    if (subShown !== L.o) {
+      subShown = L.o; subCur = -1;
+      const lines = p ? p.text.split('\n') : [];
+      $('subBody').innerHTML = lines.map((t, i) => `<div class="sl"><span class="n">${i + 1}</span><span class="t">${esc(t) || ' '}</span></div>`).join('');
+      v.hidden = false;
+    }
+    if (subCur !== L.local) {
+      const body = $('subBody'), rows = body.children;
+      if (rows[subCur]) rows[subCur].classList.remove('cur');
+      subCur = L.local;
+      const r = rows[subCur];
+      if (r) {
+        r.classList.add('cur');
+        const y = r.offsetTop, h = body.clientHeight;
+        if (y < body.scrollTop + 20 || y > body.scrollTop + h - 60) body.scrollTop = Math.max(0, y - h / 3);
+      }
+    }
+  }
+  // 左の欄の上の帯：今どのプログラムを見ているか・実行しているか
+  function renderProgState(sub) {
+    const run = isAuto(), st = { run: tl('実行中'), hold: tl('一時停止'), stop: tl('停止中') }[sim.run] || '';
+    let t, cls;
+    if (run && sub) {
+      const ch = sim.curStep && sim.curStep.chain && sim.curStep.chain.length ? sim.curStep.chain.map((n) => progLabel(n)) : [sub.label];
+      t = tl('{0} {1}', [sim.src === 'MDI' ? 'MDI' : progLabel(), ...ch].join(' → '), st); cls = 'sub';
+    }
+    else if (run && sim.src === 'MDI') { t = tl('MDI {0}', st); cls = 'run'; }
+    else if (run) { t = tl('{0} {1}', progLabel(), st); cls = 'run'; }
+    else if (sim.mode === 'EDIT') { t = tl('{0} 編集中', progLabel()); cls = 'edit'; }
+    else { t = tl('{0}（編集はモード［編集］で）', progLabel()); cls = ''; }
+    const e = $('progState');
+    if (e.textContent !== t) e.textContent = t;
+    if (e.dataset.k !== cls) e.dataset.k = cls;
   }
   let shownLine = -2;
   function followLine() {
-    let ln = sim.src === 'MEM' && isAuto() ? curLine() : -1;
-    if (ln >= mainLines) ln = -1;
+    const ln = hlLine().ln;
     if (ln === shownLine) return;
     shownLine = ln;
     if (ln >= 0) {
@@ -826,8 +883,13 @@
     const d = new Date();
     txt('stClock', d.toTimeString().slice(0, 8));
     const s = sim.curStep;
-    txt('curBlock', s && isAuto() ? `${sim.src === 'MEM' ? tl('{0}行:  ', s.line + 1) : 'MDI:  '}${s.text}` : '—');
-    txt('scrProg', `${progLabel()}  ${s && isAuto() ? 'N' + String(s.line + 1).padStart(5, '0') : 'N-----'}`);
+    const subL = s && sim.runLib && s.line >= sim.runLib.base ? libLine(s.line) : null;
+    const where = !s ? '' : subL ? tl('{0} {1}行', subL.label, subL.local + 1) + ':  ' : sim.src !== 'MEM' ? 'MDI:  ' : tl('{0}行:  ', s.line + 1);
+    txt('curBlock', s && isAuto() ? `${where}${s.text}` : '—');
+    const inSub = s && isAuto() && sim.runLib && s.line >= sim.runLib.base ? libLine(s.line) : null;
+    txt('scrProg', inSub ? `${inSub.label}  N${String(inSub.local + 1).padStart(5, '0')}` : `${sim.src === 'MDI' && isAuto() ? 'MDI  ' : progLabel() + '  '}${s && isAuto() ? 'N' + String(s.line + 1).padStart(5, '0') : 'N-----'}`);
+    renderSubView(inSub);
+    renderProgState(inSub);
     // 操作盤のランプ
     $('btnStart').classList.toggle('lit', sim.run === 'run');
     $('btnHold').classList.toggle('lit', sim.run === 'hold');
@@ -1482,7 +1544,11 @@
     for (const m of libMap) { m.start += mainLines; m.end += mainLines; }
     return lib ? ta.value + '\n' + lib : ta.value;
   }
-  function libLine(line) { const m = libMap.find((x) => line >= x.start && line < x.end); return m ? { label: progLabel(m.o), local: line - m.start } : null; }
+  function libLine(line) {
+    const map = isAuto() && sim.runLib ? sim.runLib.map : libMap;
+    const m = map.find((x) => line >= x.start && line < x.end);
+    return m ? { label: progLabel(m.o), local: line - m.start, o: m.o } : null;
+  }
   // 左の欄の内容を一覧に書き戻す（O 番号を書き換えたら一覧の番号も変える）
   function commitEditor() {
     const p = curProg();

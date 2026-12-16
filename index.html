@@ -44,12 +44,16 @@
       <button id="btnDelProg" class="mini" title="今のプログラムを削除">削除</button>
     </div>
     <div id="progInfo" class="prog-info muted"></div>
+    <div id="progState" class="prog-state"></div>
     <div id="editHint" class="edit-hint">編集するときはモードを［編集］にします</div>
     <div class="editor">
       <div class="gutter" id="gutter"></div>
       <div class="code-wrap">
-        <div class="hl" id="hlLine"></div>
+        <div class="hl" id="hlLine"><span id="hlSub"></span></div>
         <textarea id="code" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off"></textarea>
+      </div>
+      <div id="subView" class="sub-view" hidden>
+        <div class="sub-body" id="subBody"></div>
       </div>
     </div>
     <div id="mdiBox" class="mdi-box" hidden>
