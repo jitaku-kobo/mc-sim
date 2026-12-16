@@ -44,7 +44,7 @@
   const cfg = {
     stock: Object.assign({ x: 100, y: 80, z: 30, res: 0.25, grip: 10 }, cfg0.v >= 3 ? cfg0.stock || {} : Object.assign({}, cfg0.stock || {}, { res: 0.25 })),
     view: Object.assign({ path: true, cover: true, depth: false, chips: true }, cfg0.view || {}),
-    linRapid: cfg0.linRapid ?? false, autoG54: cfg0.autoG54 ?? true,
+    linRapid: cfg0.linRapid ?? false, autoG54: cfg0.autoG54 ?? true, resetCommons: cfg0.resetCommons ?? false,
     // 原点復帰が必要か：既定はアブソリュート検出器（不要）。v2 より前の保存値（既定が「必要」だった）は使わない
     needRef: cfg0.v >= 2 ? (cfg0.needRef ?? false) : false, v: 5,
   };
@@ -196,6 +196,7 @@
       tools: toolIdx, wcs: JSON.parse(JSON.stringify(ofs.wcs)), H: Hval, D: Dval, blockSkip: ovr.skip, rapidLinear: cfg.linRapid, mdi, mainLines,
       ofs: { H: ofs.H.slice(), Hw: ofs.Hw.slice(), D: ofs.D.slice(), Dw: ofs.Dw.slice() },
       vars: Object.assign({}, macroVars),   // #500〜#999（保持型）。予測では写しを使う
+      commons: { ...sim.mvars },            // #100〜#199（今の値から始める）
       probe: (a, b, T) => probeContact(a, b, T),   // G31 の予測（今の素材の形で、どこで触れるか）
       start: { pos: { ...sim.pos }, tool: sim.tool, spin: sim.spin, S: sim.S, cool: sim.cool, modal: { ...sim.modal }, skip: { ...sim.skipW } },
     };
@@ -631,7 +632,7 @@
     }
     if (!src.trim()) { addMsg('warn', mdi ? tl('MDI に入力がありません') : tl('プログラムが空です')); return; }
     const o = ncOpts(mdi);
-    sim.runOpts = { src, o: { ...o, vars: { ...o.vars } } };   // G31 の結果が予測と違ったとき、同じ条件で解析し直すため
+    sim.runOpts = { src, o: { ...o, vars: { ...o.vars }, commons: { ...o.commons } } };   // G31 の結果が予測と違ったとき、同じ条件で解析し直すため
     sim.skipOv = [];
     sim.prog = NC.interpret(src, o);
     Object.assign(macroVars, o.vars); store.set('mcsim2.vars', macroVars);   // 保持型変数は運転の始めに反映（先読みで計算するため）
@@ -645,6 +646,7 @@
   }
   function feedHold() { if (sim.run === 'run') { setRun('hold'); } }
   function reset() {
+    if (cfg.resetCommons && Object.keys(sim.mvars).length) { sim.mvars = {}; addMsg('info', tl('RESET で #100〜#199 を空にしました（パラメータ）')); }
     if (sim.curStep && sim.as && sim.as.tc) {   // ATC の途中：交換を最後まで済ませた扱い
       const a = sim.curStep.actions[sim.ai];
       if (a && a.type === 'toolchange') sim.tool = a.tool;
@@ -1308,7 +1310,7 @@
   });
   const RANGE = { 1: [1, 33], 100: [100, 199], 500: [500, 999] };
   function renderVarList() {
-    const r = RANGE[$('varRange').value], editable = r[0] === 500 && !(isAuto() && sim.run !== 'reset');
+    const r = RANGE[$('varRange').value], editable = r[0] >= 100 && !(isAuto() && sim.run !== 'reset');   // コモン・保持型は停止中に手入力できる
     const vals = [];
     for (let n = r[0]; n <= r[1]; n++) vals.push(dispVar(n));
     const key = $('varRange').value + '|' + editable + '|' + vals.map((v) => (v === undefined ? '' : v.toFixed(4))).join(',');
@@ -1325,12 +1327,12 @@
   $('varRange').onchange = () => { listKey = ''; renderVarList(); $('varList').scrollTop = 0; };
   $('varList').addEventListener('change', (e) => {
     const n = +e.target.dataset.n;
-    if (!(n >= 500 && n <= 999)) return;
+    if (!(n >= 100 && n <= 999)) return;
     if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中は変数を変えられません（RESET してから）')); listKey = ''; renderVarList(); return; }
-    const t = e.target.value.trim();
-    if (t === '') delete macroVars[n]; else { const v = parseFloat(t); if (!Number.isFinite(v)) { listKey = ''; renderVarList(); return; } macroVars[n] = v; }
-    store.set('mcsim2.vars', macroVars);
-    addMsg('info', t === '' ? tl('#{0} を空にしました', n) : tl('#{0} に {1} を入れました', n, macroVars[n]));
+    const t = e.target.value.trim(), box = n >= 500 ? macroVars : sim.mvars;   // #100〜#199 は sim.mvars（電源を切ると消える）
+    if (t === '') delete box[n]; else { const v = parseFloat(t); if (!Number.isFinite(v)) { listKey = ''; renderVarList(); return; } box[n] = v; }
+    if (n >= 500) store.set('mcsim2.vars', macroVars);
+    addMsg('info', t === '' ? tl('#{0} を空にしました', n) : tl('#{0} に {1} を入れました', n, box[n]));
     if (!isAuto()) compilePreview();
   });
   $('varJump').addEventListener('keydown', (e) => {
@@ -1619,6 +1621,7 @@
   bindChk('vChips', () => cfg.view.chips, (v) => { cfg.view.chips = v; if (!v) v3.clearChips(); });
   $('btnClearChips').onclick = () => v3.clearChips();
   bindChk('pLinRapid', () => cfg.linRapid, (v) => { cfg.linRapid = v; if (!isAuto()) compilePreview(); });
+  bindChk('pResetCommons', () => cfg.resetCommons, (v) => { cfg.resetCommons = v; });
   bindChk('pNeedRef', () => cfg.needRef, (v) => { cfg.needRef = v; addMsg('info', v ? tl('次に開いたとき（電源投入）から原点復帰が必要になります') : tl('次に開いたときから原点復帰なしで運転できます')); });
   v3.setPathVisible(cfg.view.path);
   $('views').innerHTML = Object.entries(v3.VIEWS).map(([k, v]) => `<button data-v="${k}">${v.name}</button>`).join('');

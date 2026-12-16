@@ -254,7 +254,7 @@ window.I18N_DICT = {
     ['Macro call (P number, L repeat count). Arguments A→#1 B→#2 C→#3 I→#4 J→#5 K→#6 D→#7 E→#8 F→#9 H→#11 M→#13 Q→#17 R→#18 S→#19 T→#20 U→#21 V→#22 W→#23 X→#24 Y→#25 Z→#26. Each call gets new local variables',
      '宏调用（P 程序号、L 次数）。自变量 A→#1 B→#2 C→#3 I→#4 J→#5 K→#6 D→#7 E→#8 F→#9 H→#11 M→#13 Q→#17 R→#18 S→#19 T→#20 U→#21 V→#22 W→#23 X→#24 Y→#25 Z→#26。每次调用使用新的局部变量'],
   'ローカル変数（G65 の引数）。#0 は空': ['Local variables (G65 arguments). #0 is null', '局部变量（G65 的自变量）。#0 为空'],
-  'コモン変数（運転ごとに空に戻る）': ['Common variables (cleared every run)', '公共变量（每次运行清空）'],
+  'コモン変数（次の運転にも残る。電源を切ると空。手入力もできる）': ['Common variables (kept for the next run, cleared at power off, can be entered by hand)', '公共变量（保留到下次运行，断电后清空，可手动输入）'],
   '保持型コモン変数（ブラウザに保存）': ['Retained common variables (saved in the browser)', '保持型公共变量（保存在浏览器中）'],
   '今のワーク座標 / 機械座標（読むだけ）': ['Current work / machine coordinates (read only)', '当前工件坐标 / 机械坐标（只读）'],
   'モーダル情報（#4001 G00〜03、#4003 G90/91、#4014 G54〜、#4109 F、#4111 H、#4119 S、#4120 T など）': ['Modal information (#4001 G00–03, #4003 G90/91, #4014 G54–, #4109 F, #4111 H, #4119 S, #4120 T, etc.)', '模态信息（#4001 G00〜03、#4003 G90/91、#4014 G54〜、#4109 F、#4111 H、#4119 S、#4120 T 等）'],
@@ -1240,7 +1240,6 @@ window.I18N_DICT = {
   'ローカル #1〜#33': ['Local #1–#33', '局部 #1〜#33'],
   'コモン #100〜#199': ['Common #100–#199', '公共 #100〜#199'],
   '保持型 #500〜#999': ['Retained #500–#999', '保持型 #500〜#999'],
-  '番号順に全部。空欄は「空」（値が入っていない＝null）で、0 とは別です（X#1 の #1 が空なら X は指令しなかったことになる）。#500〜#999 は運転していないときに値を入れられます（電源を切っても残る変数）。空にするときは値を消して Enter。': ['All in number order. A blank means "vacant" (no value = null), which is different from 0 (in X#1, if #1 is vacant, X is treated as not commanded). #500–#999 can be entered when not running (they remain after power off). To make one vacant, clear the value and press Enter.', '按编号显示全部。空白表示“空”（没有值＝null），与 0 不同（X#1 中 #1 为空时视为未指令 X）。#500〜#999 在不运行时可以输入（断电后仍保留）。要清空时删除数值后按 Enter。'],
   '今の行で使っている変数': ['Variables used in the current block', '当前段使用的变量'],
   'ローカル変数 #1〜#33': ['Local variables #1–#33', '局部变量 #1〜#33'],
   'コモン変数 #100〜#199': ['Common variables #100–#199', '公共变量 #100〜#199'],
@@ -1265,4 +1264,8 @@ window.I18N_DICT = {
   '止まった Z': ['skip Z', '跳跃 Z'],
   'マクロ変数': ['Macro variables', '宏变量'],
   '測定マクロ O9701〜O9708 を、処理のまとまりごとにコメントを入れた版に入れ替えました': ['Replaced probing macros O9701–O9708 with versions commented section by section', '已将测量宏 O9701〜O9708 换成按处理段加注释的版本'],
+  // ===== コモン変数の手入力・RESET のパラメータ =====
+  '番号順に全部。空欄は「空」（値が入っていない＝null）で、0 とは別です（X#1 の #1 が空なら X は指令しなかったことになる）。#100〜#199・#500〜#999 は運転していないときに値を入れられます。#100〜#199 は次の運転にも残り、電源を切る（ページを開き直す）と空に戻ります（パラメータで RESET でも空にできる）。#500〜#999 は電源を切っても残ります。空にするときは値を消して Enter。': ['All in number order. A blank means "vacant" (no value = null), which is different from 0 (in X#1, if #1 is vacant, X is treated as not commanded). #100–#199 and #500–#999 can be entered when not running. #100–#199 are kept for the next run and become vacant at power off (reopening the page); a parameter can also clear them on RESET. #500–#999 remain after power off. To make one vacant, clear the value and press Enter.', '按编号显示全部。空白表示“空”（没有值＝null），与 0 不同（X#1 中 #1 为空时视为未指令 X）。#100〜#199・#500〜#999 在不运行时可以输入。#100〜#199 保留到下次运行，断电（重新打开页面）后清空（也可用参数在 RESET 时清空）。#500〜#999 断电后仍保留。要清空时删除数值后按 Enter。'],
+  'RESET でコモン変数 #100〜#199 を空にする（オフ＝電源を切るまで残る）': ['Clear common variables #100–#199 on RESET (off = kept until power off)', 'RESET 时清空公共变量 #100〜#199（关＝保留到断电）'],
+  'RESET で #100〜#199 を空にしました（パラメータ）': ['Cleared #100–#199 on RESET (parameter)', '已在 RESET 时清空 #100〜#199（参数）'],
 };
