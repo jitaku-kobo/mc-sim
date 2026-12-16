@@ -899,6 +899,7 @@
     $('clOn').classList.toggle('on', sim.cool);
     if (!$('scrMag').hidden) renderMag();
     if (!$('scrMeas').hidden) renderMeas();
+    if (!$('scrVar').hidden) renderVars();
     followLine();
   }
   // ---- 工具補正画面 ----
@@ -1273,6 +1274,113 @@
     compilePreview();
     addMsg('info', tl('測定マクロ O9701〜O9708 を入れ直しました'));
   };
+  // ---- マクロ変数画面：止まっているブロックの時点の値（ローカルとコモンは解析のときに記録したもの） ----
+  const ARGL = {};
+  for (const [k, n] of Object.entries(NC.ARG)) ARGL[n] = k;
+  function dispVar(n) {
+    const s = isAuto() && sim.curStep ? sim.curStep : null, V = s && s.vars;
+    if (n >= 1 && n <= 33) return V ? V.L[n] : undefined;
+    if (n >= 100 && n <= 199) return V ? V.common[n] : sim.mvars[n];
+    if (n >= 500 && n <= 999) return macroVars[n];
+    const m = s && s.snap ? s.snap : sim.modal, off = offOf(m);
+    const w = { x: sim.pos.x - off.x, y: sim.pos.y - off.y, z: sim.pos.z - off.z };
+    switch (n) {
+      case 5001: return w.x; case 5002: return w.y; case 5003: return w.z;
+      case 5021: return sim.pos.x; case 5022: return sim.pos.y; case 5023: return sim.pos.z;
+      case 5061: return sim.skipW.x; case 5062: return sim.skipW.y; case 5063: return sim.skipW.z;
+      case 4003: return m.abs ? 90 : 91; case 4008: return m.len || 49; case 4014: return m.wcs; case 4120: return sim.tool;
+    }
+    if (n >= 5221 && n <= 5323) { const k = n - 5221, g = 54 + Math.floor(k / 20), a = k % 20; if (a <= 2 && ofs.wcs[g]) return ofs.wcs[g]['xyz'[a]]; }
+    for (const [b, k] of [[2001, 'Hw'], [2201, 'H'], [2401, 'Dw'], [2601, 'D'], [10001, 'Hw'], [11001, 'H'], [12001, 'Dw'], [13001, 'D']]) { const i = n - b + 1; if (i >= 1 && i <= 99) return ofs[k][i]; }
+    return undefined;
+  }
+  const fv = (v) => (v === undefined ? tl('空') : Math.abs(v - Math.round(v)) < 1e-9 && Math.abs(v) < 1e6 ? String(Math.round(v)) : v.toFixed(3));
+  const vItem = (label, v, em) => `<div class="vi${em ? ' em' : ''}"><b>${esc(label)}</b><span>${esc(fv(v))}</span></div>`;
+  // 一覧（実機のマクロ変数画面と同じく番号順に全部）
+  let varMode = 'now', listKey = '';
+  document.querySelectorAll('#varTabs button').forEach((b) => {
+    b.onclick = () => {
+      varMode = b.dataset.v;
+      document.querySelectorAll('#varTabs button').forEach((x) => x.classList.toggle('on', x === b));
+      $('varAll').hidden = varMode !== 'list'; $('varNow').hidden = varMode !== 'now';
+      varKey = ''; listKey = ''; renderVars();
+    };
+  });
+  const RANGE = { 1: [1, 33], 100: [100, 199], 500: [500, 999] };
+  function renderVarList() {
+    const r = RANGE[$('varRange').value], editable = r[0] === 500 && !(isAuto() && sim.run !== 'reset');
+    const vals = [];
+    for (let n = r[0]; n <= r[1]; n++) vals.push(dispVar(n));
+    const key = $('varRange').value + '|' + editable + '|' + vals.map((v) => (v === undefined ? '' : v.toFixed(4))).join(',');
+    const box = $('varList');
+    if (key === listKey || box.contains(document.activeElement)) return;
+    listKey = key;
+    box.innerHTML = vals.map((v, i) => {
+      const n = r[0] + i, lab = `#${n}${r[0] === 1 && ARGL[n] ? ' (' + ARGL[n] + ')' : ''}`;
+      const val = editable ? `<input type="number" step="0.001" data-n="${n}" value="${v === undefined ? '' : +v.toFixed(4)}">`
+        : `<span>${v === undefined ? '' : esc(fv(v))}</span>`;   // 空（null）は実機と同じく空欄
+      return `<div class="vr" data-n="${n}"><b>${lab}</b>${val}</div>`;
+    }).join('');
+  }
+  $('varRange').onchange = () => { listKey = ''; renderVarList(); $('varList').scrollTop = 0; };
+  $('varList').addEventListener('change', (e) => {
+    const n = +e.target.dataset.n;
+    if (!(n >= 500 && n <= 999)) return;
+    if (isAuto() && sim.run !== 'reset') { addMsg('warn', tl('運転中は変数を変えられません（RESET してから）')); listKey = ''; renderVarList(); return; }
+    const t = e.target.value.trim();
+    if (t === '') delete macroVars[n]; else { const v = parseFloat(t); if (!Number.isFinite(v)) { listKey = ''; renderVarList(); return; } macroVars[n] = v; }
+    store.set('mcsim2.vars', macroVars);
+    addMsg('info', t === '' ? tl('#{0} を空にしました', n) : tl('#{0} に {1} を入れました', n, macroVars[n]));
+    if (!isAuto()) compilePreview();
+  });
+  $('varJump').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const n = Math.round(+$('varJump').value);
+    const k = n >= 500 && n <= 999 ? '500' : n >= 100 && n <= 199 ? '100' : n >= 1 && n <= 33 ? '1' : null;
+    if (!k) { addMsg('warn', tl('#1〜#33、#100〜#199、#500〜#999 の番号を入れてください')); return; }
+    if ($('varRange').value !== k) { $('varRange').value = k; listKey = ''; renderVarList(); }
+    const row = $('varList').querySelector(`.vr[data-n="${n}"]`);
+    if (row) {
+      $('varList').querySelectorAll('.vr.hit').forEach((x) => x.classList.remove('hit'));
+      row.classList.add('hit');
+      $('varList').scrollTop = row.offsetTop - $('varList').offsetTop - 60;
+    }
+  });
+  let varKey = '';
+  function renderVars() {
+    if (varMode === 'list') { renderVarList(); return; }
+    const s = isAuto() && sim.curStep ? sim.curStep : null, V = s && s.vars;
+    const key = (s ? sim.si + ':' + sim.ai : 'idle') + '|' + sim.pos.x.toFixed(3) + sim.pos.y.toFixed(3) + sim.pos.z.toFixed(3) + '|' + Object.keys(sim.mvars).length;
+    if (key === varKey) return;
+    varKey = key;
+    let where = tl('運転していません（シングルブロックで止めると、その時点の値が出ます）');
+    if (s) {
+      const L = sim.runLib && s.line >= sim.runLib.base ? libLine(s.line) : null;
+      where = (L ? tl('{0} {1}行', L.label, L.local + 1) : sim.src === 'MDI' ? 'MDI' : tl('{0} {1}行', progLabel(), s.line + 1)) + ':  ' + s.text;
+    }
+    txt('varCur', where);
+    // 今の行の #参照（間接指定は、実際に指した番号も）
+    const refs = s ? NC.varRefs(s.text, dispVar) : [];
+    const used = new Set(refs.map((r) => r.n));
+    $('varLine').innerHTML = refs.length
+      ? refs.map((r) => vItem(r.ref === '#' + r.n ? r.ref : `${r.ref} → #${r.n}`, r.v, true)).join('')
+      : `<div class="none">${esc(tl('この行に # はありません'))}</div>`;
+    // ローカル
+    const inMac = V && V.inMacro, chain = s && s.chain && s.chain.length ? progLabel(s.chain[s.chain.length - 1]) : '';
+    txt('varLocTitle', inMac ? tl('ローカル変数 #1〜#33（{0} の中。右は G65 の引数の文字）', chain) : tl('ローカル変数 #1〜#33（メイン）'));
+    const loc = [];
+    if (V) for (let n = 1; n <= 33; n++) if (V.L[n] !== undefined) loc.push(vItem(`#${n}${ARGL[n] ? ' (' + ARGL[n] + ')' : ''}`, V.L[n], used.has(n)));
+    $('varLoc').innerHTML = loc.join('') || `<div class="none">${esc(tl('なし'))}</div>`;
+    // コモン
+    const com = V ? V.common : sim.mvars;
+    const cs = Object.keys(com).map(Number).sort((a, b) => a - b).map((n) => vItem('#' + n, com[n], used.has(n)));
+    $('varCom').innerHTML = cs.join('') || `<div class="none">${esc(tl('なし'))}</div>`;
+    // 位置
+    $('varSys').innerHTML = [[5001, tl('今の X')], [5002, tl('今の Y')], [5003, tl('今の Z')], [5061, tl('止まった X')], [5062, tl('止まった Y')], [5063, tl('止まった Z')]]
+      .map(([n, lab]) => vItem(`#${n} ${lab}`, dispVar(n), used.has(n))).join('');
+    const ks = Object.keys(macroVars).map(Number).filter((n) => macroVars[n] !== undefined && macroVars[n] !== null).sort((a, b) => a - b).map((n) => vItem('#' + n, macroVars[n], used.has(n)));
+    $('varKeep').innerHTML = ks.join('') || `<div class="none">${esc(tl('なし'))}</div>`;
+  }
   // ---- アラーム画面 ----
   function renderAlarms() {
     const ul = $('almList');
@@ -1294,7 +1402,7 @@
   }
   const toolCells = (T) => { const t = toolOf(T); return t ? `<td>${TYPE_LABEL[t.type]}</td><td>φ${t.dia}</td><td>${t.len}</td>` : '<td></td><td></td><td></td>'; };
   // ---- ソフトキー ----
-  const SCR_TITLE = { scrPos: tl('位置（総合）'), scrOfs: tl('オフセット（工具補正）'), scrWcs: tl('ワーク座標系設定'), scrMag: tl('工具マガジン'), scrAlm: tl('アラームメッセージ'), scrMeas: tl('測定（タッチプローブ）') };
+  const SCR_TITLE = { scrPos: tl('位置（総合）'), scrOfs: tl('オフセット（工具補正）'), scrWcs: tl('ワーク座標系設定'), scrMag: tl('工具マガジン'), scrAlm: tl('アラームメッセージ'), scrMeas: tl('測定（タッチプローブ）'), scrVar: tl('マクロ変数') };
   document.querySelectorAll('.softkeys button').forEach((b) => {
     b.onclick = () => {
       document.querySelectorAll('.softkeys button').forEach((x) => x.classList.toggle('on', x === b));
@@ -1304,6 +1412,7 @@
       if (b.dataset.scr === 'scrWcs') { renderWcs(); showWcsCur(); }
       if (b.dataset.scr === 'scrAlm') renderAlarms();
       if (b.dataset.scr === 'scrMag') { magKey = ''; renderMag(); }
+      if (b.dataset.scr === 'scrVar') { varKey = ''; renderVars(); }
     };
   });
   $('btnOrigin').onclick = () => { sim.rel = { ...sim.pos }; addMsg('info', tl('相対座標を 0 にしました')); };
@@ -1787,9 +1896,44 @@
 
   function atcBusy() { const a = isAuto() && sim.curStep ? sim.curStep.actions[sim.ai] : null; return !!(a && a.type === 'toolchange' && sim.as); }
 
+  // ---- 左の欄の幅（境目をドラッグ。保存して次も同じ幅） ----
+  {
+    const lay = document.querySelector('.layout'), sp = $('split'), DEF = 340;
+    const clamp = (w) => Math.max(240, Math.min(w, window.innerWidth - 410 - 320));
+    const apply = (w) => lay.style.setProperty('--left-w', clamp(w) + 'px');
+    const saved = store.get('mcsim2.leftW', DEF);
+    apply(saved);
+    let drag = null;
+    sp.addEventListener('pointerdown', (e) => {
+      sp.setPointerCapture(e.pointerId);
+      drag = { x: e.clientX, w: lay.querySelector('.panel.left').getBoundingClientRect().width };
+      document.body.classList.add('splitting');
+    });
+    sp.addEventListener('pointermove', (e) => { if (drag) apply(drag.w + e.clientX - drag.x); });
+    const end = () => {
+      if (!drag) return;
+      drag = null; document.body.classList.remove('splitting');
+      store.set('mcsim2.leftW', Math.round(lay.querySelector('.panel.left').getBoundingClientRect().width));
+      positionHL();
+    };
+    sp.addEventListener('pointerup', end);
+    sp.addEventListener('pointercancel', end);
+    sp.addEventListener('dblclick', () => { apply(DEF); store.set('mcsim2.leftW', DEF); });
+    window.addEventListener('resize', () => apply(store.get('mcsim2.leftW', DEF)));
+  }
+
   // ================= 起動 =================
   initProgs();
   if (newMacros) installProbeMacros(false);
+  {   // 測定マクロの版が上がったら（コメント付きの版など）、一覧の O9701〜O9708 を入れ替える
+    const ver = store.get('mcsim2.macroVer', 1);
+    if (ver < PROBE_MACROS_VERSION) {
+      installProbeMacros(true);
+      store.set('mcsim2.macroVer', PROBE_MACROS_VERSION);
+      if (curO >= 9701 && curO <= 9708) ta.value = curProg().text;
+      if (!newMacros) setTimeout(() => addMsg('info', tl('測定マクロ O9701〜O9708 を、処理のまとまりごとにコメントを入れた版に入れ替えました')), 0);
+    }
+  }
   saveCfg();
   placeStock();
   renderToolTable(); renderOfs(); renderWcs(); renderAlarms();

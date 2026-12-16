@@ -305,7 +305,7 @@
 
     // カスタムマクロの変数。#1〜#33 = ローカル（G65 で呼ぶたびに新しい組）、#100〜#199 = コモン、#500〜#999 = 保持型（opts.vars）
     let L = new Array(34);
-    const common = {};
+    let common = {};   // 書き換えるときは写しを作る（ブロックごとに、その時点の値を指しておけるように）
     const keep = opts.vars || {};
     const vreadSys = (n) => {
       const w = wpos();
@@ -371,7 +371,10 @@
     // 各ブロックに top＝メインプログラムでの行（サブプログラム・マクロの中なら、それを呼んだメインの行）を付ける
     const pushStep = steps.push.bind(steps);
     steps.push = (...a) => {
-      for (const s of a) if (s && s.top === undefined) { s.top = stack.length ? stack[0].ret - 1 : s.line; s.chain = stack.map((f) => f.num); }   // chain＝呼び出しの道すじ（O 番号）
+      for (const s of a) if (s && s.top === undefined) {
+        s.top = stack.length ? stack[0].ret - 1 : s.line; s.chain = stack.map((f) => f.num);   // chain＝呼び出しの道すじ（O 番号）
+        s.vars = { L, common, inMacro: stack.length > 0 && !!stack[stack.length - 1].macro };   // この時点のローカル・コモン変数（変数画面用）
+      }
       return pushStep(...a);
     };
     let pc = mainStart, count = 0;
@@ -412,8 +415,8 @@
             const eq = str.indexOf('=', r.end);
             if (eq < 0) throw new Error(tl('= がありません'));
             const v = ex.read(str, eq + 1, true).v;
-            if (n >= 1 && n <= 33) L[n] = v;
-            else if (n >= 100 && n <= 199) { common[n] = v; mstep.actions.push({ type: 'setvar', n, v }); }   // 実行したときに画面（測定）へ
+            if (n >= 1 && n <= 33) { L = L.slice(); L[n] = v; }
+            else if (n >= 100 && n <= 199) { common = { ...common, [n]: v }; mstep.actions.push({ type: 'setvar', n, v }); }   // 実行したときに画面（測定）へ
             else if (n >= 500 && n <= 999) keep[n] = v;
             else if (n === 3000 && opts.preview && skipN > 0) {   // 予測：G31 の結果は運転時の素材で決まるので、アラームと決めつけない
               warnings.push({ line: li, msg: tl('G31 の測定結果しだいで「MC{0} {1}」になります（ここから先は運転時に実際の素材で計算）', 3000 + Math.round(v || 0), cmt.trim()) });
@@ -976,5 +979,19 @@
     void startPos;
   }
 
-  global.NC = { interpret, parseLine, rapidTime, rapidProgress };
+  /** 行の中の #変数の参照を、実際の番号と値にして返す（変数画面用）。[{ ref, n, v }] */
+  function varRefs(text, getVar) {
+    const body = String(text).replace(/\([^)]*\)/g, ' ').replace(/;.*$/, '').toUpperCase();
+    const ex = makeExpr(getVar), out = [], seen = new Set();
+    for (let i = 0; i < body.length; i++) {
+      if (body[i] !== '#') continue;
+      try {
+        const r = ex.read(body, i + 1, false), n = Math.round(r.v === undefined ? 0 : r.v);
+        const ref = body.slice(i, r.end).replace(/\s+/g, '');
+        if (!seen.has(ref)) { seen.add(ref); out.push({ ref, n, v: getVar(n) }); }
+      } catch (e) { /* 読めない参照は飛ばす */ }
+    }
+    return out;
+  }
+  global.NC = { interpret, parseLine, rapidTime, rapidProgress, varRefs, ARG };
 })(typeof window !== 'undefined' ? window : globalThis);

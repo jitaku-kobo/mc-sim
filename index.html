@@ -37,6 +37,7 @@
 <main class="layout">
   <!-- 左: プログラム -->
   <section class="panel left">
+    <div class="split" id="split" title="ドラッグで左の欄の幅を変える（ダブルクリックで元の幅）"></div>
     <div class="panel-title prog-head">
       <select id="progSel" title="NC のメモリにあるプログラム（選んだものがメモリ運転の対象）"></select>
       <button id="btnNewProg" class="mini" title="新しいプログラムを作る">新規</button>
@@ -187,6 +188,30 @@
             <div class="row-btns"><button id="btnProbeMacros" class="mini" title="プログラム一覧に O9701〜O9708 を入れ直す">測定マクロ O9701〜O9708 を入れ直す</button></div>
           </details>
         </div>
+        <div class="scr" id="scrVar" hidden>
+          <div class="var-tabs" id="varTabs"><button data-v="now" class="on">今の行</button><button data-v="list">一覧</button></div>
+          <div id="varAll" hidden>
+            <div class="var-listbar">
+              <select id="varRange">
+                <option value="1">ローカル #1〜#33</option>
+                <option value="100">コモン #100〜#199</option>
+                <option value="500">保持型 #500〜#999</option>
+              </select>
+              <label>番号<input id="varJump" type="number" min="1" max="999" step="1" placeholder="#"></label>
+            </div>
+            <div class="var-list" id="varList"></div>
+            <p class="note">番号順に全部。空欄は「空」（値が入っていない＝null）で、0 とは別です（X#1 の #1 が空なら X は指令しなかったことになる）。#500〜#999 は運転していないときに値を入れられます（電源を切っても残る変数）。空にするときは値を消して Enter。</p>
+          </div>
+          <div id="varNow">
+          <div class="var-cur" id="varCur">—</div>
+          <div class="var-sec"><h5>今の行で使っている変数</h5><div id="varLine" class="var-grid"></div></div>
+          <div class="var-sec"><h5 id="varLocTitle">ローカル変数 #1〜#33</h5><div id="varLoc" class="var-grid"></div></div>
+          <div class="var-sec"><h5>コモン変数 #100〜#199</h5><div id="varCom" class="var-grid"></div></div>
+          <div class="var-sec"><h5>位置（ワーク座標）</h5><div id="varSys" class="var-grid"></div></div>
+          <div class="var-sec"><h5>保持型 #500〜#999</h5><div id="varKeep" class="var-grid"></div></div>
+          <p class="note">シングルブロックで止めて見ると追いやすい。値は止まっているブロックの時点。空の変数は出しません。</p>
+          </div>
+        </div>
         <div class="scr" id="scrAlm" hidden>
           <ul id="almList" class="alm-list"></ul>
         </div>
@@ -205,6 +230,7 @@
         <button data-scr="scrWcs">ワーク座標</button>
         <button data-scr="scrMag">マガジン</button>
         <button data-scr="scrMeas">プローブ</button>
+        <button data-scr="scrVar">変数</button>
         <button data-scr="scrAlm">アラーム</button>
       </div>
       <div class="cnc-keys"><button id="btnReset" class="reset-key">RESET</button></div>
