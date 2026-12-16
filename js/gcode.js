@@ -294,14 +294,26 @@
       wcs: m0.wcs ?? 54, len: m0.len ?? 0, H: m0.H ?? 0, comp: m0.comp ?? 40, D: m0.D ?? 0,
       S: start.S || 0, spin: start.spin || 0, tool: start.tool || 0, next: start.tool || 0, cool: !!start.cool,
       initZ: 0, cyc: { R: null, Z: null, Q: null, P: 0 },
+      rot: m0.rot ? { ...m0.rot } : null,                        // G68 座標回転 { x, y, a }（中心と角度°。プログラムの座標）
+      loc: m0.loc ? { ...m0.loc } : { x: 0, y: 0, z: 0 },        // G52 ローカル座標系のずれ（全ワーク座標に効く）
+      pol: m0.pol ? { ...m0.pol } : null,                        // G16 極座標 { r, a, cx, cy }
+      rigid: false,                                              // M29 を指令したか（opts.needM29 の機械だけで意味がある。既定は G84・G74 だけで同期）
     };
     const wcsOf = (n) => wcsTbl[n] || (wcsTbl[n] = { x: 0, y: 0, z: 0 });
     const offNow = () => {
       const w = wcsOf(st.wcs);
-      return { x: w.x, y: w.y, z: w.z + (st.len === 43 ? Hof(st.H) : st.len === 44 ? -Hof(st.H) : 0) };
+      return { x: w.x + st.loc.x, y: w.y + st.loc.y, z: w.z + st.loc.z + (st.len === 43 ? Hof(st.H) : st.len === 44 ? -Hof(st.H) : 0) };
     };
+    // G68：プログラムの座標 ⇔ 回したあとのワーク座標
+    const spin2 = (p, s) => {
+      if (!st.rot) return cp(p);
+      const t = (s * st.rot.a * Math.PI) / 180, c = Math.cos(t), n = Math.sin(t), dx = p.x - st.rot.x, dy = p.y - st.rot.y;
+      return { x: st.rot.x + dx * c - dy * n, y: st.rot.y + dx * n + dy * c, z: p.z };
+    };
+    const fwd = (p) => spin2(p, 1);
     let mpos = cp(start.pos);                         // 機械座標（指令上の位置。工具径補正前）
-    const wpos = () => sub(mpos, offNow());            // ワーク座標（プログラム上の現在位置）
+    const wraw = () => sub(mpos, offNow());            // ワーク座標（本当の現在位置）
+    const wpos = () => spin2(wraw(), -1);              // プログラム上の現在位置（G68 で回す前の座標）
 
     // カスタムマクロの変数。#1〜#33 = ローカル（G65 で呼ぶたびに新しい組）、#100〜#199 = コモン、#500〜#999 = 保持型（opts.vars）
     let L = new Array(34);
@@ -309,7 +321,7 @@
     let common = { ...(opts.commons || {}) };
     const keep = opts.vars || {};
     const vreadSys = (n) => {
-      const w = wpos();
+      const w = wraw();
       switch (n) {
         case 5001: return w.x; case 5002: return w.y; case 5003: return w.z;
         case 5021: return mpos.x; case 5022: return mpos.y; case 5023: return mpos.z;
@@ -499,8 +511,8 @@
       const axis = (L, cur) => (w[L] === undefined ? cur : st.abs ? w[L] * st.scale : cur + w[L] * st.scale);
       const rate = () => (st.perRev ? st.feed * st.S : st.feed);
       // ワーク座標の目標へ動く（今の補正で機械座標にする）
-      const moveW = (to, rapid, geo) => {
-        const off = offNow(), from = wpos();
+      const moveRaw = (to, rapid, geo) => {
+        const off = offNow(), from = wraw();
         if (dist(from, to) < 1e-9 && !(geo && geo.full)) return null;
         const a = { type: 'move', rapid, feed: rapid ? 0 : rate(), lin: !!opts.rapidLinear, pts: null };
         const rec = { act: a, off, a: from, b: cp(to), comp: st.comp, D: st.comp !== 40 ? Dof(st.D) : 0, line: li, kind: 'line' };
@@ -508,6 +520,31 @@
         emitMove(rec);
         mpos = add(to, off);
         return a;
+      };
+      // プログラムの座標の目標へ動く（G68 の回転をかけてから）
+      const moveW = (to, rapid, geo) => {
+        if (!st.rot) return moveRaw(to, rapid, geo);
+        let g = geo;
+        if (geo && geo.arc) {
+          if (geo.plane !== 17) { alarm(tl('座標回転中（G68）は G17 以外の円弧を使えません')); return null; }
+          const c = fwd({ x: geo.ca, y: geo.cb, z: 0 });
+          g = { ...geo, ca: c.x, cb: c.y, c: { x: c.x, y: c.y } };
+        }
+        return moveRaw(fwd(to), rapid, g);
+      };
+      // このブロックの目標（プログラムの座標）。極座標指令中は X = 半径、Y = 角度
+      const target = (p0) => {
+        const t = { x: axis('X', p0.x), y: axis('Y', p0.y), z: axis('Z', p0.z) };
+        const q = st.pol;
+        if (!q || (w.X === undefined && w.Y === undefined)) return t;
+        if (w.X !== undefined) {
+          q.r = w.X * st.scale;
+          if (st.abs) { q.cx = 0; q.cy = 0; } else { q.cx = p0.x; q.cy = p0.y; }   // G90 = ワーク原点が中心、G91 = 今の位置が中心
+        }
+        if (w.Y !== undefined) q.a = st.abs ? w.Y : q.a + w.Y;
+        const th = (q.a * Math.PI) / 180;
+        t.x = q.cx + q.r * Math.cos(th); t.y = q.cy + q.r * Math.sin(th);
+        return t;
       };
       // 機械座標の目標へ（G28・G53・工具交換）
       const moveM = (to) => {
@@ -537,9 +574,10 @@
         if (!checkFeed()) return;
         if (st.comp !== 40) { alarm(tl('工具径補正中（G41/G42）は固定サイクルを使えません（G40 で取り消してください）')); return; }
         const p0 = wpos();
-        const x = axis('X', p0.x), y = axis('Y', p0.y);
-        const R = st.abs ? c.R : st.initZ + c.R;
-        const Zb = st.abs ? c.Z : R + c.Z;
+        const { x, y } = target(p0);
+        // R 点・Z 点は、指令したブロックの G90/G91 で決まる（あとで G91 に変えて穴位置だけ増分にしても、深さは変わらない）
+        const R = c.Rabs ? c.R : st.initZ + c.R;
+        const Zb = c.Zabs ? c.Z : R + c.Z;
         if (Zb > R) { alarm(tl('固定サイクルの Z点 が R点 より上にあります')); return; }
         const at = (z) => ({ x, y, z });
         moveW({ x, y, z: p0.z }, true);   // 位置決め
@@ -556,18 +594,45 @@
             if (d > Zb + 1e-9) moveW(at(code === 83 ? R : d + 0.5), true); // G83:R点へ逃げ / G73:少し戻す
           }
           moveW(at(R), true);
-        } else if (code === 84) {
-          if (st.spin !== 1) warn(tl('G84 タッピングは主軸正転（M03）で指令してください'));
+        } else if (code === 84 || code === 74) {
+          // G84 = 右ねじ（正転で入って逆転で戻る）、G74 = 左ねじ（逆転で入って正転で戻る）
+          const want = code === 84 ? 1 : -1;
+          const rigid = st.rigid || !opts.needM29;   // 主軸と Z 軸を同期（主軸は NC が回すので M03/M04 は不要）
+          if (rigid) {
+            if (!(st.S > 0)) { alarm(tl('タップサイクルに主軸回転数 S がありません')); return; }
+          } else warnOnce('float', tl('M29 がないので、主軸と同期しない従来のタップになります（伸び縮みするタップホルダが必要。パラメータ「M29 が必要」がオン）'));
+          if (!rigid && st.spin !== want) {
+            warn(code === 84 ? tl('G84 タッピングは主軸正転（M03）で指令してください') : tl('G74 左ねじタッピングは主軸逆転（M04）で指令してください'));
+          }
+          const dir = rigid ? want : (st.spin || want);
+          const tapTo = (z) => { const a = moveW(at(z), false); if (a) a.tap = true; };   // タップ中は送りオーバライド無効
+          if (rigid) act({ type: 'spindle', dir, S: st.S });
+          tapTo(Zb);
+          if (c.P) act({ type: 'dwell', t: c.P });
+          act({ type: 'spindle', dir: -dir, S: st.S });
+          tapTo(R);
+          act({ type: 'spindle', dir: rigid ? 0 : dir, S: st.S });   // リジッドタップは戻ったら主軸停止
+          if (rigid) st.spin = 0;
+        } else if (code === 76) {
+          // ファインボーリング：穴底で主軸の向きを合わせて止め、刃先を壁から Q だけ逃がして早送りで戻る（戻りの傷を付けない）
+          const q = c.Q || 0, zr = st.retract === 98 ? st.initZ : R;
+          if (!(q > 0)) warnOnce('g76q', tl('G76 に逃げ量 Q がありません（逃げずに戻るので、壁に戻りの傷が付きます）'));
+          else if (q > 2) warnOnce('g76q2', tl('G76 の逃げ量 Q{0} が大きすぎます（反対側の壁に当たるおそれ。ふつうは 0.1〜0.5mm）', q));
+          const side = (z) => ({ x: x + q, y, z });
+          const away = (to) => { const a = moveW(to, true); if (a) a.noCut = true; };   // 刃先が壁から離れている動き
           moveW(at(Zb), false);
           if (c.P) act({ type: 'dwell', t: c.P });
-          act({ type: 'spindle', dir: -(st.spin || 1), S: st.S });
-          moveW(at(R), false);
-          act({ type: 'spindle', dir: st.spin || 1, S: st.S });
+          act({ type: 'spindle', dir: 0, S: st.S });
+          act({ type: 'orient' });
+          if (q > 0) away(side(Zb));
+          away(side(zr));
+          if (q > 0) away(at(zr));
+          act({ type: 'spindle', dir: st.spin, S: st.S });
         } else if (code === 85 || code === 89) {
           moveW(at(Zb), false);
           if (code === 89 && c.P) act({ type: 'dwell', t: c.P });
           moveW(at(R), false);
-        } else if (code === 86 || code === 76 || code === 87 || code === 88) {
+        } else if (code === 86 || code === 87 || code === 88) {
           if (code !== 86) warnOnce('bore' + code, tl('G{0} は G86（送りで切削→主軸停止→早送りで戻る）として扱います', code));
           moveW(at(Zb), false);
           act({ type: 'spindle', dir: 0, S: st.S });
@@ -595,8 +660,8 @@
           case 43: case 44: st.len = g; break;
           case 49: st.len = 0; break;
           case 54: case 55: case 56: case 57: case 58: case 59: st.wcs = g; break;
-          case 80: st.cycle = 0; st.cyc = { R: null, Z: null, Q: null, P: 0 }; break;
-          case 73: case 76: case 81: case 82: case 83: case 84: case 85: case 86: case 87: case 88: case 89:
+          case 80: st.cycle = 0; st.rigid = false; st.cyc = { R: null, Z: null, Q: null, P: 0 }; break;
+          case 73: case 74: case 76: case 81: case 82: case 83: case 84: case 85: case 86: case 87: case 88: case 89:
             cycleThis = g; break;
           case 90: st.abs = true; break;
           case 91: st.abs = false; break;
@@ -604,7 +669,16 @@
           case 95: st.perRev = true; break;
           case 98: case 99: st.retract = g; break;
           case 65: nonModal = 65; break;
-          case 15: case 50: case 64: case 69: break; // 取消し系（何もしない）
+          case 15: st.pol = null; break;
+          case 16:
+            if (st.plane !== 17 || gs.includes(18) || gs.includes(19)) alarm(tl('極座標指令（G16）は G17（XY 平面）で使ってください'));
+            else st.pol = { r: 0, a: 0, cx: 0, cy: 0 };
+            break;
+          case 52: case 68: nonModal = g; break;
+          case 69:
+            if (st.rot && st.comp !== 40) warnOnce('rotcomp', tl('工具径補正中に G68/G69 を指令しています（G40 で取り消してから使います）'));
+            st.rot = null; break;
+          case 50: case 64: break; // 取消し系（何もしない）
           default: alarm(tl('PS0010 G{0} は使えない G コードです', g));
         }
       }
@@ -676,6 +750,9 @@
           case 6: toolChange(); break;
           case 7: case 8: st.cool = true; act({ type: 'coolant', on: true }); break;
           case 19: act({ type: 'orient' }); break;
+          case 29:   // リジッドタップ：次の G84 / G74 で主軸と Z 軸を同期させる
+            if (st.spin) { st.spin = 0; act({ type: 'spindle', dir: 0, S: st.S }); }
+            st.rigid = true; break;
           case 98: {
             if (w.P === undefined) { alarm(tl('M98 に呼び出すプログラム番号 P がありません')); break; }
             // P の書き方: P1000 L3（3回）または P31000（上4桁=回数、下4桁=番号）
@@ -704,7 +781,7 @@
 
       // ---- 移動 ----
       const hasXYZ = w.X !== undefined || w.Y !== undefined || w.Z !== undefined;
-      if (motionThis >= 0) { st.motion = motionThis; if (!cycleThis) st.cycle = 0; }
+      if (motionThis >= 0) { st.motion = motionThis; if (!cycleThis) { st.cycle = 0; st.rigid = false; } }
       if (cycleThis) { if (!st.cycle) st.initZ = wpos().z; st.cycle = cycleThis; }
 
       if (nonModal === 10) {
@@ -728,6 +805,24 @@
           else if (!ofsT) warn(tl('G10 の工具補正はこの画面では使えません'));
           else { const v = st.abs ? w.R * st.scale : ofsT[k][P] + w.R * st.scale; ofsT[k][P] = v; act({ type: 'setofs', k, n: P, v }); }
         } else alarm(tl('PS0032 G10 の L{0} は未対応です（L2、L10〜L13 が使えます）', Lc < 0 ? '' : Lc));
+      } else if (nonModal === 52) {
+        // G52 X Y Z：ローカル座標系（ワーク座標の原点からのずれ。G52 X0 Y0 Z0 で取消し）
+        if (!hasXYZ) warn(tl('G52 に X・Y・Z の指令がありません'));
+        for (const a of ['x', 'y', 'z']) { const v = w[a.toUpperCase()]; if (v !== undefined) st.loc[a] = v * st.scale; }
+      } else if (nonModal === 68) {
+        // G68 X Y R：座標回転（X Y = 中心。省略すると今の位置。R = 角度、反時計回りが ＋。G91 なら R を足す）
+        if (st.plane !== 17) alarm(tl('座標回転（G68）は G17（XY 平面）で使ってください'));
+        else if (w.R === undefined) alarm(tl('G68 に回転角度 R がありません'));
+        else {
+          if (st.comp !== 40) warnOnce('rotcomp', tl('工具径補正中に G68/G69 を指令しています（G40 で取り消してから使います）'));
+          const a0 = st.rot ? st.rot.a : 0, p = wraw();
+          const given = w.X !== undefined || w.Y !== undefined, keep0 = !given && st.rot && !st.abs;
+          st.rot = {
+            x: w.X !== undefined ? w.X * st.scale : keep0 ? st.rot.x : p.x,
+            y: w.Y !== undefined ? w.Y * st.scale : keep0 ? st.rot.y : p.y,
+            a: st.abs ? w.R : a0 + w.R,
+          };
+        }
       } else if (nonModal === 31) {
         // G31 スキップ機能：タッチプローブが触れたら（スキップ信号）そこで止まって次のブロックへ。止まった位置は #5061〜#5063
         if (st.comp !== 40) alarm(tl('PS0035 工具径補正中（G41/G42）は G31 を使えません'));
@@ -736,11 +831,11 @@
           const tp = tools[st.tool];
           if (!tp || tp.type !== 'probe') warnOnce('g31tool', tl('G31：主軸の工具がタッチプローブではありません（スキップ信号が入らず終点まで動きます）'));
           const p0 = wpos(), off = offNow();
-          const to = { x: axis('X', p0.x), y: axis('Y', p0.y), z: axis('Z', p0.z) };
-          const fromM = add(p0, off), toM = add(to, off), k = skipN++;
+          const to = fwd(target(p0));
+          const fromM = add(wraw(), off), toM = add(to, off), k = skipN++;
           const r = (opts.skipOv && opts.skipOv[k]) || (opts.probe ? opts.probe(fromM, toM, st.tool) : null) || { hit: false };
           const endM = r.hit ? cp(r.m) : toM, endW = sub(endM, off);
-          const a = moveW(endW, false);
+          const a = moveRaw(endW, false);
           if (a) a.skip = { k, from: fromM, to: toM, hit: !!r.hit };
           else act({ type: 'skipchk', skip: { k, from: fromM, to: toM, hit: !!r.hit } });
           skipW = cp(endW);
@@ -753,6 +848,7 @@
         const axes = ['X', 'Y', 'Z'].filter((L) => w[L] !== undefined);
         if (!axes.length) warn(tl('G28 に軸の指令がありません'));
         for (const L of axes) mid[L.toLowerCase()] = axis(L, p0[L.toLowerCase()]);
+        if (st.rot) warnOnce('g28rot', tl('座標回転中（G68）の G28 です。G69 で取り消してから使ってください'));
         if (st.comp !== 40) warnOnce('g28comp', tl('工具径補正中の G28 です。補正を取り消してから使ってください'));
         moveW(mid, true);                                  // 中間点
         const tgt = cp(mpos);
@@ -764,14 +860,16 @@
         for (const L of ['X', 'Y', 'Z']) if (w[L] !== undefined) tgt[L.toLowerCase()] = w[L] * st.scale;
         moveM(tgt);
       } else if (st.cycle) {
-        if (w.R !== undefined) st.cyc.R = w.R * st.scale;
-        if (w.Z !== undefined) st.cyc.Z = w.Z * st.scale;
+        if (w.R !== undefined) { st.cyc.R = w.R * st.scale; st.cyc.Rabs = st.abs; }
+        if (w.Z !== undefined) { st.cyc.Z = w.Z * st.scale; st.cyc.Zabs = st.abs; }
         if (w.Q !== undefined) st.cyc.Q = Math.abs(w.Q) * st.scale;
         if (w.P !== undefined) st.cyc.P = w.P / 1000;
-        if (hasXYZ) runCycle();
+        // K = 繰り返し回数（G91 で等間隔の穴。K0 は覚えるだけ）
+        const kn = w.K !== undefined ? Math.max(0, Math.min(999, Math.round(w.K))) : 1;
+        if (hasXYZ) for (let k = 0; k < kn && !blockAlarm; k++) runCycle();
       } else if (hasXYZ || (st.motion >= 2 && ['I', 'J', 'K', 'R'].some((k) => w[k] !== undefined))) {
         const p0 = wpos();
-        const to = { x: axis('X', p0.x), y: axis('Y', p0.y), z: axis('Z', p0.z) };
+        const to = target(p0);
         if (st.motion === 0) moveW(to, true);
         else if (!checkFeed()) { /* アラーム済み */ }
         else if (st.motion === 1) moveW(to, false);
@@ -806,7 +904,7 @@
       const g2 = (n) => 'G' + String(n).padStart(2, '0');
       step.modal = [
         g2(st.motion), 'G' + st.plane, 'G' + (st.abs ? 90 : 91), st.perRev ? 'G95' : 'G94', 'G' + st.wcs, 'G' + st.comp,
-        st.len ? 'G' + st.len : 'G49', st.cycle ? 'G' + st.cycle : 'G80', 'G' + st.retract, st.scale === 1 ? 'G21' : 'G20',
+        st.len ? 'G' + st.len : 'G49', st.cycle ? 'G' + st.cycle : 'G80', 'G' + st.retract, st.scale === 1 ? 'G21' : 'G20', st.pol ? 'G16' : 'G15', st.rot ? 'G68' : 'G69',
       ].join(' ');
       step.F = st.feed;
       step.S = st.S;
@@ -840,6 +938,7 @@
       return {
         motion: st.motion, abs: st.abs, plane: st.plane, feed: st.feed, perRev: st.perRev, scale: st.scale,
         retract: st.retract, wcs: st.wcs, len: st.len, H: st.H, comp: st.comp, D: st.D,
+        rot: st.rot ? { ...st.rot } : null, loc: { ...st.loc }, pol: st.pol ? { ...st.pol } : null, cycle: st.cycle,
       };
     }
 

@@ -44,7 +44,7 @@
   const cfg = {
     stock: Object.assign({ x: 100, y: 80, z: 30, res: 0.25, grip: 10 }, cfg0.v >= 3 ? cfg0.stock || {} : Object.assign({}, cfg0.stock || {}, { res: 0.25 })),
     view: Object.assign({ path: true, cover: true, depth: false, chips: true }, cfg0.view || {}),
-    linRapid: cfg0.linRapid ?? false, autoG54: cfg0.autoG54 ?? true, resetCommons: cfg0.resetCommons ?? false,
+    linRapid: cfg0.linRapid ?? false, needM29: cfg0.needM29 ?? false, autoG54: cfg0.autoG54 ?? true, resetCommons: cfg0.resetCommons ?? false,
     // 原点復帰が必要か：既定はアブソリュート検出器（不要）。v2 より前の保存値（既定が「必要」だった）は使わない
     needRef: cfg0.v >= 2 ? (cfg0.needRef ?? false) : false, v: 5,
   };
@@ -111,7 +111,8 @@
   const Dval = (n) => (n > 0 && n < 100 ? ofs.D[n] + ofs.Dw[n] : 0);
   const offOf = (m) => {
     const w = ofs.wcs[m.wcs] || { x: 0, y: 0, z: 0 };
-    return { x: w.x, y: w.y, z: w.z + (m.len === 43 ? Hval(m.H) : m.len === 44 ? -Hval(m.H) : 0) };
+    const l = m.loc || { x: 0, y: 0, z: 0 };   // G52 ローカル座標系
+    return { x: w.x + l.x, y: w.y + l.y, z: w.z + l.z + (m.len === 43 ? Hval(m.H) : m.len === 44 ? -Hval(m.H) : 0) };
   };
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   const f3 = (v) => { if (Math.abs(v) < 0.0005) v = 0; return ((v < 0 ? '-' : '') + Math.abs(v).toFixed(3)).padStart(9, ' '); };
@@ -193,7 +194,7 @@
   // ================= コンパイル（解析） =================
   function ncOpts(mdi) {
     return {
-      tools: toolIdx, wcs: JSON.parse(JSON.stringify(ofs.wcs)), H: Hval, D: Dval, blockSkip: ovr.skip, rapidLinear: cfg.linRapid, mdi, mainLines,
+      tools: toolIdx, wcs: JSON.parse(JSON.stringify(ofs.wcs)), H: Hval, D: Dval, blockSkip: ovr.skip, rapidLinear: cfg.linRapid, needM29: cfg.needM29, mdi, mainLines,
       ofs: { H: ofs.H.slice(), Hw: ofs.Hw.slice(), D: ofs.D.slice(), Dw: ofs.Dw.slice() },
       vars: Object.assign({}, macroVars),   // #500〜#999（保持型）。予測では写しを使う
       commons: { ...sim.mvars },            // #100〜#199（今の値から始める）
@@ -307,12 +308,12 @@
     const n = Math.max(1, Math.ceil((u1 - u0) / 3));
     for (let k = 1; k <= n; k++) {
       const u = NC.rapidProgress(s.t + (use * k) / n, s.D, s.v, ACC);
-      if (!moveTo(rapidPos(s.p0, q, u, s.D, a.lin), true)) return 0;
+      if (!moveTo(rapidPos(s.p0, q, u, s.D, a.lin), true, a)) return 0;
     }
     s.t += use;
     sim.time += use;
     sim.feedNow = s.v * 60;
-    if (s.t >= s.T - 1e-9) { if (!moveTo({ ...q }, true)) return 0; nextAct(); }
+    if (s.t >= s.T - 1e-9) { if (!moveTo({ ...q }, true, a)) return 0; nextAct(); }
     return budget - use;
   }
   function execFeed(a, budget) {
@@ -320,7 +321,7 @@
       if (a.skip && !checkSkip(a)) return budget;   // G31 の結果が予測と違った → 解析し直した新しい動作でやり直す
       sim.as = { k: 0 };
     }
-    const rate = Math.min(20000, (a.feed * ovr.feed) / 100);
+    const rate = Math.min(20000, (a.feed * (a.tap ? 100 : ovr.feed)) / 100);   // タップ中は送りオーバライド無効
     sim.feedNow = rate;
     if (rate <= 0) {
       if (a.feed <= 0) raise(tl('PS0011 送り速度が 0 です'));
@@ -424,7 +425,7 @@
     if (tool && tool.type === 'probe') return moveProbe(p, q, opt, tool);
     const L = tool ? SPEC.HOLDER_L + tool.len : 0;
     const tipZ = (g) => g.z - L - S0.z;   // 素材の座標での刃先の高さ（上面 = 0）
-    if (stock && SI && Math.min(tipZ(p), tipZ(q)) < 0.5) {
+    if (stock && SI && !(opt && opt.noCut) && Math.min(tipZ(p), tipZ(q)) < 0.5) {   // noCut = G76 の逃げ（刃先が壁から離れている）
       const r = tool ? tool.dia / 2 : 90;
       const d = dist(p, q);
       const step = Math.min(stock.cell * 0.7, Math.max(r * 0.4, 0.05));
@@ -871,7 +872,7 @@
     txt('cycTime', fmtTime(sim.time));
     txt('iParts', String(sim.parts));
     const g2 = (n) => 'G' + String(n).padStart(2, '0');
-    txt('modalLine', [g2(m.motion), 'G' + m.plane, m.abs ? 'G90' : 'G91', m.perRev ? 'G95' : 'G94', 'G' + m.wcs, 'G' + m.comp, m.len ? 'G' + m.len : 'G49', 'G80', 'G' + m.retract, m.scale === 1 ? 'G21' : 'G20'].join(' ') + `   F${Math.round(m.feed)}  S${sim.S}`);
+    txt('modalLine', [g2(m.motion), 'G' + m.plane, m.abs ? 'G90' : 'G91', m.perRev ? 'G95' : 'G94', 'G' + m.wcs, 'G' + m.comp, m.len ? 'G' + m.len : 'G49', m.cycle && isAuto() ? 'G' + m.cycle : 'G80', 'G' + m.retract, m.scale === 1 ? 'G21' : 'G20', m.pol ? 'G16' : 'G15', m.rot ? 'G68' : 'G69'].join(' ') + `   F${Math.round(m.feed)}  S${sim.S}`);
     for (const a of AX) $('ref' + a.toUpperCase()).classList.toggle('on', sim.ref[a]);
     // 状態の行
     txt('stMode', { EDIT: 'EDIT', MEM: 'MEM', MDI: 'MDI', REF: 'REF', JOG: 'JOG', HND: 'HND' }[sim.mode]);
@@ -1620,6 +1621,7 @@
   bindChk('vDepth', () => cfg.view.depth, (v) => { cfg.view.depth = v; stock.depthColor = v; stock.markAll(); });
   bindChk('vChips', () => cfg.view.chips, (v) => { cfg.view.chips = v; if (!v) v3.clearChips(); });
   $('btnClearChips').onclick = () => v3.clearChips();
+  bindChk('pNeedM29', () => cfg.needM29, (v) => { cfg.needM29 = v; if (!isAuto()) compilePreview(); });
   bindChk('pLinRapid', () => cfg.linRapid, (v) => { cfg.linRapid = v; if (!isAuto()) compilePreview(); });
   bindChk('pResetCommons', () => cfg.resetCommons, (v) => { cfg.resetCommons = v; });
   bindChk('pNeedRef', () => cfg.needRef, (v) => { cfg.needRef = v; addMsg('info', v ? tl('次に開いたとき（電源投入）から原点復帰が必要になります') : tl('次に開いたときから原点復帰なしで運転できます')); });
