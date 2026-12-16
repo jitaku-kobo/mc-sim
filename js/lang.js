@@ -1149,4 +1149,80 @@ window.I18N_DICT = {
   '初期化しました（機械の位置・ワーク・ワーク座標・工具補正・マクロ変数）':
     ['Initialized (machine position, work, work offsets, tool offsets, macro variables)',
      '已初始化（机械位置・工件・工件坐标・刀补・宏变量）'],
+  // ===== プローブ画面のタブ（今の位置から・プログラム作成・おまかせ） =====
+  '［プローブ］画面の上の 3 つのタブで、実機の場面に合わせたやり方を選べます。':
+    ['Choose a method that matches the situation on a real machine with the 3 tabs at the top of the [PROBE] screen.',
+     '用［测头］画面上方的 3 个标签，选择与实机场景相符的方法。'],
+  '<b>A. ボタンで測る</b>（「今の位置から」「おまかせ」）':
+    ['<b>A. Measure with buttons</b> ("From current position", "Auto")',
+     '<b>A. 用按钮测量</b>（“从当前位置”“自动”）'],
+  '「今の位置から」なら、ジョグ・ハンドルで測る所の近くへプローブを置きます（置く所は画面の説明に出ます）。':
+    ['For "From current position", place the probe near the place with Jog/Handle (where to place it is shown on the screen).',
+     '选“从当前位置”时，用点动・手轮把测头放到被测处附近（放置位置在画面说明中显示）。'],
+  '<b>1 測るもの</b>を選び、<b>2 値</b>（面の予定の位置、穴・ボスの径、幅、測る深さ、設定先）を入れます。設定先を選ぶと、測った面がその値に、穴・ボス・幅・溝は中心が 0 になるよう原点を書き換えます。':
+    ['Choose <b>1 What to measure</b> and enter <b>2 Values</b> (expected face position, bore/boss dia., width, measuring depth, set target). With a target, the origin is rewritten so the measured face becomes that value, and bore/boss/width/slot centers become 0.',
+     '选择<b>1 测量对象</b>，输入<b>2 数值</b>（面的预定位置、孔・凸台直径、宽度、测量深度、设定对象）。选择设定对象后，原点会改写为测得面等于该值，孔・凸台・宽度・槽的中心为 0。'],
+  '<b>近づく位置を決める</b>：［プローブ］画面の「プログラム作成」タブで測るものを選び、ジョグでプローブを測る所の近くへ持っていって［今の位置を読み取る］（または図面から座標を入れる）。':
+    ['<b>Decide the approach position</b>: on the "Make program" tab of the [PROBE] screen choose what to measure, jog the probe near the place and press [Read current position] (or enter coordinates from the drawing).',
+     '<b>确定接近位置</b>：在［测头］画面的“生成程序”标签选择测量对象，用点动把测头移到被测处附近后按［读取当前位置］（或按图纸输入坐标）。'],
+  '<b>測定プログラムを作る</b>：値と設定先を入れて［プログラムにする］→ 一覧に O1200 番台ができます。実機の測定プログラムと同じく、頭で<b>マクロ変数</b>に値を書き、下はその変数だけで動きます：#101・#102＝近づく位置、#103＝保護移動で下ろす Z、#104＝測る深さ、#105〜＝予定の値（原点にする値）や径・幅、#109＝設定先（1＝G54、#0＝設定しない）。測った結果は #120〜 に残ります。ワークが変わったら頭の変数だけ書き換えます。自分で書いても、サンプル「タッチプローブ：…」を読んでもかまいません。':
+    ['<b>Make the measuring program</b>: enter the values and target, then [Make program] → an O1200-series program appears in the list. As in real measuring programs, values are written to <b>macro variables</b> at the top and the rest uses only those variables: #101/#102 = approach position, #103 = Z to lower with protected move, #104 = measuring depth, #105– = expected values (values for the origin) or dia./width, #109 = set target (1 = G54, #0 = do not set). Results remain in #120–. When the work changes, rewrite only the variables at the top. You can also write it yourself or load a "Touch probe: …" sample.',
+     '<b>编写测量程序</b>：输入数值和设定对象后按［生成程序］→ 列表中生成 O1200 号段的程序。与实机的测量程序一样，开头把数值写入<b>宏变量</b>，下面只用这些变量运行：#101・#102＝接近位置，#103＝保护移动下降到的 Z，#104＝测量深度，#105〜＝预定值（设为原点的值）或直径・宽度，#109＝设定对象（1＝G54，#0＝不设定）。测量结果保留在 #120〜。工件变化时只需改开头的变量。也可以自己编写，或载入示例“测头：…”。'],
+  'プログラム作成':
+    ['Make program',
+     '生成程序'],
+  'おまかせ':
+    ['Auto',
+     '自动'],
+  '近づく位置':
+    ['Approach pos.',
+     '接近位置'],
+  '今の位置を読み取る':
+    ['Read current position',
+     '读取当前位置'],
+  'ジョグ・ハンドルで測る所の近くへ置いてから測る。一品もの・段取りでいちばん手軽（実機でもよく使う）':
+    ['Place the probe near the place with Jog/Handle, then measure. The easiest for one-offs and setups (also common on real machines)',
+     '用点动・手轮放到被测处附近后测量。单件・准备时最方便（实机也常用）'],
+  '近づく位置の座標を入れて、測定プログラムを作る（下の B）。一度作れば、次からは座標を入れずにサイクルスタートだけ（量産）':
+    ['Enter approach coordinates and make a measuring program (B below). Once made, next time just press Cycle Start without entering coordinates (mass production)',
+     '输入接近位置坐标，生成测量程序（下面的 B）。生成一次后，以后不用输入坐标，只需循环启动（批量生产）'],
+  'シミュレータが素材の寸法から近づく位置を決める。試しに動きを見るとき用（実機にはない手助け）':
+    ['The simulator decides the approach position from the stock size. For trying out the motion (a helper a real machine does not have)',
+     '模拟器根据毛坯尺寸决定接近位置。用于试看动作（实机没有的辅助功能）'],
+  'ジョグ・ハンドルで近くへ置いてから測る（一品もの・段取りでいちばん手軽）':
+    ['Place it nearby with Jog/Handle, then measure (the easiest for one-offs and setups)',
+     '用点动・手轮放到附近后测量（单件・准备时最方便）'],
+  '近づく位置の座標を入れて測定プログラムを作る（一度作れば次からは入力なし）':
+    ['Enter approach coordinates and make a measuring program (once made, no input next time)',
+     '输入接近位置坐标生成测量程序（生成一次后无需再输入）'],
+  'シミュレータが素材の寸法から近づく位置を決める（実機にはない手助け）':
+    ['The simulator decides the approach position from the stock size (a helper a real machine does not have)',
+     '模拟器根据毛坯尺寸决定接近位置（实机没有的辅助功能）'],
+  '今のプローブの位置（今のワーク座標、Z は球の下端）を近づく位置に入れる':
+    ['Put the current probe position (current work coordinates, Z = bottom of the ball) into the approach position',
+     '把当前测头位置（当前工件坐标，Z 为球的下端）填入接近位置'],
+  'ジョグ・ハンドルで近くへ置いてから測る。一品もの・段取りでいちばん手軽':
+    ['Place it nearby with Jog/Handle, then measure. The easiest for one-offs and setups',
+     '用点动・手轮放到附近后测量。单件・准备时最方便'],
+  '近づく位置の座標を入れて、測定プログラムを作る。一度作れば次からは入力なし（量産）':
+    ['Enter approach coordinates and make a measuring program. Once made, no input next time (mass production)',
+     '输入接近位置坐标，生成测量程序。生成一次后无需再输入（批量生产）'],
+  '<b>おまかせ</b>：素材 {0}×{1} と今の {2}（左手前・上面が原点のつもり）から、近くまで動いてから測ります。':
+    ['<b>Auto</b>: moves near the place using stock {0}×{1} and the current {2} (assuming the front-left top is the origin), then measures.',
+     '<b>自动</b>：根据毛坯 {0}×{1} 和当前 {2}（假定左前上表面为原点）移到附近后测量。'],
+  '<b>プログラム作成</b>：近づく位置 X・Y・Z に、プローブを置く所の座標（今の {0}、Z は球の下端）を入れます。ジョグで近づけて［今の位置を読み取る］が楽です。置く所：':
+    ['<b>Make program</b>: enter the coordinates where the probe is placed (current {0}, Z = bottom of the ball) in Approach pos. X/Y/Z. Jogging there and pressing [Read current position] is easiest. Where to place: ',
+     '<b>生成程序</b>：在接近位置 X・Y・Z 输入放置测头处的坐标（当前 {0}，Z 为球的下端）。用点动移过去再按［读取当前位置］最方便。放置位置：'],
+  '主軸の工具がタッチプローブではありません（読み取りはできますが、Z は T{0} の工具長で計算）':
+    ['The spindle tool is not a touch probe (it can still read, but Z uses the tool length of T{0})',
+     '主轴刀具不是测头（可以读取，但 Z 按 T{0} 的刀长计算）'],
+  '近づく位置に今の位置を入れました（G{0}  X{1} Y{2} Z{3}）':
+    ['Set the approach position to the current position (G{0}  X{1} Y{2} Z{3})',
+     '已把当前位置填入接近位置（G{0}  X{1} Y{2} Z{3}）'],
+  '近づく位置 X・Y・Z を入れてください（ジョグで近づけて［今の位置を読み取る］でも入ります）':
+    ['Enter the approach position X/Y/Z (or jog there and press [Read current position])',
+     '请输入接近位置 X・Y・Z（也可点动过去后按［读取当前位置］）'],
+  '［今の位置から］では測定プログラムは作れません（近づく位置が要ります）':
+    ['A measuring program cannot be made in [From current position] (an approach position is needed)',
+     '在［从当前位置］中不能生成测量程序（需要接近位置）'],
 };

@@ -368,3 +368,8 @@ body[data-state=run] .viewport { box-shadow: inset 0 0 0 2px #1f8f4c; }
 .meas-more { font-size: 12px; margin-top: 4px; font-family: "Yu Gothic UI", Meiryo, sans-serif; }
 .meas-more summary { cursor: pointer; color: #8fb1d0; }
 .help-code { background: #0f1720; color: #cfe3f3; padding: 8px 10px; border-radius: 6px; font-size: 12.5px; overflow-x: auto; }
+.meas-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 4px 0 2px; }
+.meas-tabs button { padding: 4px 0; font-size: 12px; border-radius: 4px 4px 0 0; background: #222b35; border-color: #3a4655; }
+.meas-tabs button.on { background: #3a5a80; color: #fff; }
+.meas-mode-how { font-size: 11.5px; color: #e8c547; font-family: "Yu Gothic UI", Meiryo, sans-serif; margin-bottom: 2px; }
+#measApRow input { width: 70px; }

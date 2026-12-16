@@ -960,25 +960,53 @@
     }
     return '';
   }
-  const measMode = () => (document.querySelector('input[name=measMode]:checked') || {}).value || 'auto';
+  // 近づけ方（タブ）：here＝今の位置から（ジョグで置いてから）、coord＝近づく位置の座標を入れる、auto＝おまかせ（素材の寸法から。実機にはない手助け）
+  let measModeV = 'here';
+  const measMode = () => measModeV;
+  const MODE_HOW = {
+    here: tl('ジョグ・ハンドルで近くへ置いてから測る。一品もの・段取りでいちばん手軽'),
+    coord: tl('近づく位置の座標を入れて、測定プログラムを作る。一度作れば次からは入力なし（量産）'),
+    auto: tl('シミュレータが素材の寸法から近づく位置を決める（実機にはない手助け）'),
+  };
+  const FACE = ['xp', 'xm', 'yp', 'ym'];
+  // 深さ Z の欄が要るか：側面は「今の位置から」「座標」では置いた高さで測るので不要、上面は不要
+  const needDepth = (k, mode) => (k === 'z' ? false : FACE.includes(k) ? mode === 'auto' : true);
   function measUpdate(resetVals) {
-    const k = $('measType').value, m = MT[k], auto = measMode() === 'auto';
+    const k = $('measType').value, m = MT[k], mode = measMode(), depth = needDepth(k, mode);
+    document.querySelectorAll('#measTabs button').forEach((b) => b.classList.toggle('on', b.dataset.m === mode));
+    txt('measModeHow', MODE_HOW[mode]);
     txt('measVLabel', m.v);
     if (resetVals) {
       $('measV').value = +m.def().toFixed(3);
       $('measCx').value = +(cfg.stock.x / 2).toFixed(3); $('measCy').value = +(cfg.stock.y / 2).toFixed(3);
     }
-    $('measZL').hidden = !m.z;
-    $('measCxL').hidden = $('measCyL').hidden = !(m.c && auto);
+    $('measApRow').hidden = mode !== 'coord';
+    txt('measValNo', mode === 'coord' ? '3' : '2');
+    $('measZL').hidden = !depth;
+    $('measCxL').hidden = $('measCyL').hidden = !(m.c && mode === 'auto');
+    $('btnMeasProg').hidden = mode === 'here';
+    $('btnMeasProg').classList.toggle('go', mode === 'coord');   // プログラム作成のタブでは［プログラムにする］が主役
+    $('btnMeasRun').classList.toggle('go', mode !== 'coord');
+    if (mode === 'coord') $('btnMeasRun').before($('btnMeasProg')); else $('btnMeasMdi').after($('btnMeasProg'));
     $('measFig').innerHTML = measSvg(k);
     const g = 'G' + (sim.modal.wcs || 54);
-    const how = auto
-      ? tl('<b>自動</b>：素材 {0}×{1} と今の {2}（左手前・上面が原点のつもり）から、近くまで動いてから測ります。', cfg.stock.x, cfg.stock.y, g) + (m.c ? tl('中心 X・Y に、だいたいの中心の位置を入れます。') : '')
-      : tl('<b>今の位置から</b>：') + m.here;
-    $('measHow').innerHTML = m.what + '<br>' + how + '<br>' + m.val + (m.z ? tl('、深さ Z＝側面を当てる高さ（上面が 0 なら −5 など）') : '');
+    const how = mode === 'auto'
+      ? tl('<b>おまかせ</b>：素材 {0}×{1} と今の {2}（左手前・上面が原点のつもり）から、近くまで動いてから測ります。', cfg.stock.x, cfg.stock.y, g) + (m.c ? tl('中心 X・Y に、だいたいの中心の位置を入れます。') : '')
+      : mode === 'coord'
+        ? tl('<b>プログラム作成</b>：近づく位置 X・Y・Z に、プローブを置く所の座標（今の {0}、Z は球の下端）を入れます。ジョグで近づけて［今の位置を読み取る］が楽です。置く所：', g) + m.here
+        : tl('<b>今の位置から</b>：') + m.here;
+    $('measHow').innerHTML = m.what + '<br>' + how + '<br>' + m.val + (depth && (FACE.includes(k) || k === 'corner') ? tl('、深さ Z＝側面を当てる高さ（上面が 0 なら −5 など）') : '');
   }
   $('measType').onchange = () => { measUpdate(true); sim.lastMeas = null; };
-  document.querySelectorAll('input[name=measMode]').forEach((r) => { r.onchange = () => measUpdate(false); });
+  document.querySelectorAll('#measTabs button').forEach((b) => { b.onclick = () => { measModeV = b.dataset.m; measUpdate(false); }; });
+  // 今のプローブの位置（今のワーク座標。Z は工具長 H を引いた球の下端）
+  $('btnMeasRead').onclick = () => {
+    const g = sim.modal.wcs || 54, w = ofs.wcs[g], T = sim.tool;
+    if (!isProbe(T)) addMsg('warn', tl('主軸の工具がタッチプローブではありません（読み取りはできますが、Z は T{0} の工具長で計算）', T));
+    const p = { x: sim.pos.x - w.x, y: sim.pos.y - w.y, z: sim.pos.z - w.z - Hval(T) };
+    $('measAx').value = p.x.toFixed(3); $('measAy').value = p.y.toFixed(3); $('measAz').value = p.z.toFixed(3);
+    addMsg('info', tl('近づく位置に今の位置を入れました（G{0}  X{1} Y{2} Z{3}）', g, p.x.toFixed(3), p.y.toFixed(3), p.z.toFixed(3)));
+  };
   measUpdate(true);
   function renderMeas() {
     const T = sim.tool, on = isProbe(T), t = toolOf(T);
@@ -1012,12 +1040,29 @@
     if (L.S && !busyNow) r += '\n' + tl('→ G{0} の原点を書き換えました（［ワーク座標］で確認）', 53 + +L.S);
     return (busyNow ? tl('測定中…') + '\n' : tl('測定結果（測ったときのワーク座標）') + '\n') + r;
   }
+  /** 近づく位置 { x, y, z }（ワーク座標）。今の位置から＝null、入力が足りない＝false */
+  function approachOf(k, mode) {
+    if (mode === 'here') return null;
+    if (mode === 'coord') {
+      const r = { x: parseFloat($('measAx').value), y: parseFloat($('measAy').value), z: parseFloat($('measAz').value) };
+      if (![r.x, r.y, r.z].every(Number.isFinite)) { addMsg('warn', tl('近づく位置 X・Y・Z を入れてください（ジョグで近づけて［今の位置を読み取る］でも入ります）')); return false; }
+      return r;
+    }
+    const v = +$('measV').value, z = +$('measZ').value, cx = +$('measCx').value, cy = +$('measCy').value;
+    const sx = cfg.stock.x, sy = cfg.stock.y, gap = (Dval(sim.tool) || 3) + 7;
+    return {
+      z: { x: sx / 2, y: sy / 2, z: 5 }, xp: { x: v - gap, y: sy / 2, z }, xm: { x: v + gap, y: sy / 2, z }, yp: { x: sx / 2, y: v - gap, z }, ym: { x: sx / 2, y: v + gap, z },
+      corner: { x: v + 8, y: v + 8, z: 5 }, bore: { x: cx, y: cy, z: 5 }, slotx: { x: cx, y: cy, z: 5 }, sloty: { x: cx, y: cy, z: 5 },
+      boss: { x: cx, y: cy, z: 10 }, webx: { x: sx / 2, y: sy / 2, z: 10 }, weby: { x: sx / 2, y: sy / 2, z: 10 },
+    }[k];
+  }
   /** 選んだ測定のプログラム（MDI に入れる文） */
-  function measProgram(forceAuto, tNo) {
-    const k = $('measType').value, m = MT[k], v = +$('measV').value, z = +$('measZ').value, S = $('measWcs').value;
-    const cx = +$('measCx').value, cy = +$('measCy').value, auto = forceAuto || measMode() === 'auto';
+  function measProgram() {
+    const k = $('measType').value, v = +$('measV').value, z = +$('measZ').value, S = $('measWcs').value, mode = measMode();
     if ((k === 'bore' || k === 'boss' || k.startsWith('web') || k.startsWith('slot')) && !(v > 0)) { addMsg('warn', tl('径・幅は 0 より大きい値を入れてください')); return null; }
-    if (m.z && !(z < 0) && k !== 'boss') addMsgOnce('measz', 'warn', tl('深さ Z は上面より下（マイナス）にします'));
+    if (needDepth(k, mode) && !(z < 0) && k !== 'boss') addMsgOnce('measz', 'warn', tl('深さ Z は上面より下（マイナス）にします'));
+    const ap = approachOf(k, mode);
+    if (ap === false) return null;
     const nf = (x) => { const r = Math.round(x * 1000) / 1000; return (Object.is(r, -0) ? 0 : r).toFixed(3).replace(/0+$/, ''); };
     const s = S ? ' S' + S : '';
     const call = {
@@ -1027,21 +1072,9 @@
       slotx: `G65 P9708 X${nf(v)} Z${nf(z)} I1.${S ? ' C0.' + s : ''}`, sloty: `G65 P9708 Y${nf(v)} Z${nf(z)} I1.${S ? ' C0.' + s : ''}`,
       corner: `G65 P9705 X${nf(v)} Y${nf(v)} Z${nf(z)}${s}`,
     }[k];
-    const T = tNo || sim.tool, g = sim.modal.wcs || 54, lines = [`G90 G17 G40 G80 G${g} G43 H${T}`];
-    if (auto) {   // 素材の寸法から、測る所の近くまで（上で XY → 保護移動で下げる）
-      const sx = cfg.stock.x, sy = cfg.stock.y, gap = Dval(T) + 7, safe = 'Z30.';
-      lines.push(`G0 ${safe} (${tl('上へ')})`);
-      const near = {
-        z: [`G0 X${nf(sx / 2)} Y${nf(sy / 2)}`, 'G65 P9701 Z5.'],
-        xp: [`G0 X${nf(v - gap)} Y${nf(sy / 2)}`, `G65 P9701 Z${nf(z)}`], xm: [`G0 X${nf(v + gap)} Y${nf(sy / 2)}`, `G65 P9701 Z${nf(z)}`],
-        yp: [`G0 X${nf(sx / 2)} Y${nf(v - gap)}`, `G65 P9701 Z${nf(z)}`], ym: [`G0 X${nf(sx / 2)} Y${nf(v + gap)}`, `G65 P9701 Z${nf(z)}`],
-        corner: [`G0 X${nf(v + 8)} Y${nf(v + 8)}`, 'G65 P9701 Z5.'],
-        bore: [`G0 X${nf(cx)} Y${nf(cy)}`, 'G65 P9701 Z5.'], slotx: [`G0 X${nf(cx)} Y${nf(cy)}`, 'G65 P9701 Z5.'], sloty: [`G0 X${nf(cx)} Y${nf(cy)}`, 'G65 P9701 Z5.'],
-        boss: [`G0 X${nf(cx)} Y${nf(cy)}`, 'G65 P9701 Z10.'],
-        webx: [`G0 X${nf(sx / 2)} Y${nf(sy / 2)}`, 'G65 P9701 Z10.'], weby: [`G0 X${nf(sx / 2)} Y${nf(sy / 2)}`, 'G65 P9701 Z10.'],
-      }[k];
-      lines.push(...near, call, `G0 ${safe}`);
-    } else lines.push(call);
+    const T = sim.tool, g = sim.modal.wcs || 54, lines = [`G90 G17 G40 G80 G${g} G43 H${T}`];
+    if (ap) lines.push(`G0 Z30. (${tl('上へ')})`, `G0 X${nf(ap.x)} Y${nf(ap.y)}`, `G65 P9701 Z${nf(ap.z)}`, call, 'G0 Z30.');
+    else lines.push(call);
     return { text: lines.join('\n'), call, k, S };
   }
   function probeReady() {
@@ -1078,6 +1111,8 @@
   // 頭で、近づく位置・測る深さ・予定の値（原点にする値）・設定先をマクロ変数 #101〜 に書き、下はその変数だけで動く。結果は #120〜 に残す
   function measVarProgram(pt) {
     const k = $('measType').value, v = +$('measV').value, z = +$('measZ').value, S = $('measWcs').value;
+    const ap = approachOf(k, measMode());
+    if (!ap) { if (ap === null) addMsg('warn', tl('［今の位置から］では測定プログラムは作れません（近づく位置が要ります）')); return null; }
     const cx = +$('measCx').value, cy = +$('measCy').value, sx = cfg.stock.x, sy = cfg.stock.y;
     if ((k === 'bore' || k === 'boss' || k.startsWith('web') || k.startsWith('slot')) && !(v > 0)) { addMsg('warn', tl('径・幅は 0 より大きい値を入れてください')); return null; }
     const nf = (x) => { const r = Math.round(x * 1000) / 1000; return (Object.is(r, -0) ? 0 : r).toFixed(3).replace(/0+$/, ''); };
@@ -1109,6 +1144,7 @@
       call = `G65 P9708 ${isX ? 'X' : 'Y'}#105 Z#104 C#106 S#109${slot ? ' I1.' : ''}`;
       res = [[120, 130, tl('中心')], [122, 132, tl('幅')], [123, 133, tl('幅の予定との差')]];
     }
+    ax = ap.x; ay = ap.y; az = ap.z;
     const head = [[101, ax, tl('近づく位置 X')], [102, ay, tl('近づく位置 Y')], [103, az, tl('保護移動で下ろす Z')]];
     const g = sim.modal.wcs || 54;
     const name = $('measType').selectedOptions[0].textContent;
