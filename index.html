@@ -16,7 +16,7 @@
 <div id="loading">3D 表示の部品（three.js）を読み込んでいます…<br><small>初回はインターネット接続が必要です</small></div>
 
 <header class="topbar">
-  <div class="brand"><span class="logo">MC</span>マシニングセンタ シミュレータ<small>立形 V-560 ・ FANUC 系 NC ・ BT40 ・ ATC 14本</small></div>
+  <div class="brand"><span class="logo">MC</span>マシニングセンタ シミュレータ<small>立形 V-560 ・ BT40 ・ ATC 14本</small></div>
   <div class="tb-actions">
     <select id="sampleSel" title="サンプルプログラム（編集モードで読み込み）"></select>
     <span class="tb-grp"><span class="tb-lbl">プログラム</span>
@@ -407,7 +407,7 @@ G65 P9703 D30. Z-5.      (穴の径と中心を測るだけ)</pre>
     <p>使える G・M コードは上の［G/M コード］ボタンで見られます。</p>
     <h3>前提と簡略化</h3>
     <ul class="note-list">
-      <li>アラーム番号は FANUC 系に似せたものです（PS・OT など）。「SIM」が付くものは衝突などシミュレータ独自の検出です。</li>
+      <li>アラーム番号は一般的な CNC に似せたものです（PS・OT など）。「SIM」が付くものは衝突などシミュレータ独自の検出です。</li>
       <li>工具径補正は、外側のかどを円弧でつなぎ、スタートアップ・キャンセルは直線（タイプA 相当）で計算します。</li>
       <li>切削送りの加減速・先読みは省略（早送りだけ台形の加減速）。G51、G66 などは未対応です。カスタムマクロ（G65）は先読みで計算します。G31 の結果は、運転中に実際の素材で確かめ、予測と違えばそこから計算し直します。</li>
       <li>タッチプローブは主軸に付けるだけで有効（実機の電源 ON の M コードは省略）。球は真球で、触れた位置ちょうどで止まります（実機のプリトラベル・行き過ぎは省略）。測定の誤差は格子の細かさで数 µm です。測定マクロ O9701〜O9708 はこのシミュレータ独自のものです。</li>

@@ -1,5 +1,5 @@
 /* 画面の文字の辞書：'日本語': ['English', '中文']
-   {0} {1} … には値が入る。用語は FANUC 系の英語表記・中国の現場で一般的な表記に合わせた。 */
+   {0} {1} … には値が入る。用語は一般的な CNC の英語表記・中国の現場で一般的な表記に合わせた。 */
 window.I18N_DICT = {
   // ===== ページ・上の帯 =====
   'マシニングセンタ シミュレータ v2': ['Machining Center Simulator v2', '加工中心模拟器 v2'],
@@ -7,7 +7,7 @@ window.I18N_DICT = {
   '初回はインターネット接続が必要です': ['An internet connection is required the first time', '首次使用需要联网'],
   '{0} を読み込めませんでした': ['Could not load {0}', '无法加载 {0}'],
   'マシニングセンタ シミュレータ': ['Machining Center Simulator', '加工中心模拟器'],
-  '立形 V-560 ・ FANUC 系 NC ・ BT40 ・ ATC 14本': ['Vertical V-560 · FANUC-style CNC · BT40 · ATC 14 tools', '立式 V-560 · FANUC 系统风格 · BT40 · 刀库 14 把'],
+  '立形 V-560 ・ BT40 ・ ATC 14本': ['Vertical V-560 · BT40 · ATC 14 tools', '立式 V-560 · BT40 · 刀库 14 把'],
   '開く': ['Open', '打开'],
   '保存': ['Save', '保存'],
   'ワーク交換': ['New Workpiece', '更换工件'],
@@ -201,9 +201,9 @@ window.I18N_DICT = {
      '左上列表可按 O 号保存任意数量的程序（［新建］［复制］［删除］）。所选程序用于自动运行。载入示例或文件会加入列表。用 M98 P□□□□ 可调用列表中的其他程序。'],
   '使える G・M コードは上の［G/M コード］ボタンで見られます。': ['See the supported G and M codes with the [G/M Codes] button at the top.', '可用的 G・M 代码请点击上方［G/M 代码］按钮查看。'],
   '前提と簡略化': ['Assumptions and simplifications', '前提与简化'],
-  'アラーム番号は FANUC 系に似せたものです（PS・OT など）。「SIM」が付くものは衝突などシミュレータ独自の検出です。':
-    ['Alarm numbers imitate FANUC-style ones (PS, OT, etc.). Those marked "SIM" are simulator-specific checks such as collisions.',
-     '报警号仿照 FANUC 系统风格（PS・OT 等）。带“SIM”的为碰撞等模拟器自有的检测。'],
+  'アラーム番号は一般的な CNC に似せたものです（PS・OT など）。「SIM」が付くものは衝突などシミュレータ独自の検出です。':
+    ['Alarm numbers imitate those of common CNCs (PS, OT, etc.). Those marked "SIM" are simulator-specific checks such as collisions.',
+     '报警号仿照常见数控系统（PS・OT 等）。带“SIM”的为碰撞等模拟器自有的检测。'],
   '工具径補正は、外側のかどを円弧でつなぎ、スタートアップ・キャンセルは直線（タイプA 相当）で計算します。':
     ['Cutter radius compensation joins outer corners with arcs; start-up and cancel are computed as straight moves (equivalent to type A).',
      '刀具半径补偿在外侧拐角用圆弧连接，建立・取消按直线（相当于 A 型）计算。'],
