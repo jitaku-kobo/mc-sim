@@ -293,7 +293,8 @@ body[data-mode=MDI] .editor { flex: 0.6; }
 .mop select { background: #f7f9fa; color: #1d232a; border: 1px solid #8a949e; padding: 3px 4px; font-size: 12px; }
 .manual { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .jog { display: flex; flex-direction: column; gap: 4px; }
-.jog-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.jog-grid { display: grid; grid-template-columns: repeat(3, 1fr) 2px 1fr; gap: 4px; }   /* X・Y の十字 ＋ Z の縦の列（間に細い仕切り） */
+.jog-grid > i { background: #9aa4ae; border-radius: 1px; }
 .jog-grid button { padding: 6px 0; font-weight: 700; font-family: var(--mono); font-size: 13px; touch-action: none; }
 .jog-grid .rapid-key { font-family: inherit; font-size: 10.5px; padding: 2px 0; }
 .jog label { display: flex; flex-direction: column; font-size: 10.5px; font-weight: 600; color: #36404a; gap: 2px; }

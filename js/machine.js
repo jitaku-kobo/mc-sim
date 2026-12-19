@@ -607,7 +607,7 @@
       const ox = -(P.x - SPEC.XC), oy = -(P.y - SPEC.YC);
       tableG.position.set(ox, oy, 0);
       saddleG.position.set(0, oy, 0);
-      setBellows(-oy);
+      setBellows(oy);   // サドルの奥行き方向のずれ（世界の +Y = 奥）
       head.position.z = P.z;
       // 扉
       for (const d of doors) d.g.position.x = d.dir * st.door * (d.hw - 40);
