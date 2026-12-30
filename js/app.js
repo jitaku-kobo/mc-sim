@@ -121,7 +121,6 @@
 
   // ================= 3D =================
   const v3 = MC3D.create($('three'));
-  v3.hideCam.on = cfg.view.cover;
   let stock = null, S0 = { x: 0, y: 0, z: 0 }, SI = null;   // 素材・素材原点（機械座標）・取付け情報
   function placeStock() {
     if (stock) stock.dispose();
@@ -1617,7 +1616,6 @@
     setPath(!cfg.view.path);
   });
   setPath(cfg.view.path);
-  bindChk('vCover', () => cfg.view.cover, (v) => { cfg.view.cover = v; v3.hideCam.on = v; });
   bindChk('vDepth', () => cfg.view.depth, (v) => { cfg.view.depth = v; stock.depthColor = v; stock.markAll(); });
   bindChk('vChips', () => cfg.view.chips, (v) => { cfg.view.chips = v; if (!v) v3.clearChips(); });
   $('btnClearChips').onclick = () => v3.clearChips();
@@ -1627,7 +1625,12 @@
   bindChk('pNeedRef', () => cfg.needRef, (v) => { cfg.needRef = v; addMsg('info', v ? tl('次に開いたとき（電源投入）から原点復帰が必要になります') : tl('次に開いたときから原点復帰なしで運転できます')); });
   v3.setPathVisible(cfg.view.path);
   $('views').innerHTML = Object.entries(v3.VIEWS).map(([k, v]) => `<button data-v="${k}">${v.name}</button>`).join('');
-  $('views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) v3.setView(b.dataset.v); });
+  $('views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { coverPick = false; v3.setView(b.dataset.v); coverUI(); } });
+  // カバー：全部／手前を外す／なし。消えるのは外装だけで、機械の構造物は残る
+  let coverPick = false;   // ボタンで選んだら、運転開始で勝手に外さない
+  const coverUI = () => document.querySelectorAll('#covers button').forEach((b) => b.classList.toggle('on', b.dataset.k === v3.cover.mode));
+  $('covers').innerHTML = [['full', tl('全部')], ['cut', tl('手前を外す')], ['none', tl('なし')]].map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('');
+  $('covers').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { coverPick = true; v3.cover.set(b.dataset.k); coverUI(); } });
 
 
   // ================= プログラム一覧（NC のメモリ） =================
@@ -1872,7 +1875,7 @@
     };
   }
   let lastScreen = {}, uiTick = false;
-  let last = performance.now(), lastUI = 0;
+  let last = performance.now(), lastUI = 0, runWas = '';
   // プローブのランプ：触れてから 0.5 秒は赤（時計は画面のコマの時刻。1 コマずつ撮る録画でも同じ長さに見える）
   const probeLit = () => (sim.clock || performance.now()) - sim.probeT < 500;
   function frame(now) {
@@ -1891,10 +1894,13 @@
     sim.sAct += Math.sign(tgt - sim.sAct) * Math.min(Math.abs(tgt - sim.sAct), ds);
     // 扉（ゆっくり開閉）
     if (sim.door !== sim.doorTarget) sim.door += Math.sign(sim.doorTarget - sim.door) * Math.min(Math.abs(sim.doorTarget - sim.door), dt * 1.2);
+    if (sim.run === 'run' && runWas !== 'run' && !coverPick && v3.cover.mode === 'full') { v3.cover.set('cut'); coverUI(); }   // 運転を始めたら、加工が見えるように手前を外す
+    runWas = sim.run;
+    const stockCut = !!(stock && stock.dirty);
     if (stock) stock.update();
     uiTick = now - lastUI > 80;
     if (uiTick) sim.touching = isProbe(sim.tool) && !atcBusy() && ballHit(sim.pos, sim.tool, 0.003);
-    const st = machineState(dt);
+    const st = machineState(dt); st.stockCut = stockCut;
     if (uiTick) lastScreen = st.screen;
     v3.update(st, dt);
     v3.render();
@@ -1949,7 +1955,7 @@
   setRun('reset');
   renderGutter();
   compilePreview();
-  v3.setView('all');
+  v3.setView('all'); coverUI();
   v3.resize();
   if (!refAll()) addMsg('info', tl('電源投入（インクリメンタル検出器）。まず原点復帰：モード［原点復帰］で ＋Z → ＋X → ＋Y を押します'));
   else addMsg('info', tl('電源投入。アブソリュート検出器なので、電源を切る前の位置から原点復帰なしで運転できます'));

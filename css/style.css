@@ -119,6 +119,13 @@ body.splitting #three { pointer-events: none; }
 .vp-toggle { margin-top: 8px; background: rgba(22, 27, 34, .85); min-width: 64px; }
 .vp-toggle.on { background: #12405e; border-color: var(--accent); color: #fff; }
 .vp-views button { background: rgba(22, 27, 34, .85); min-width: 64px; }
+.vp-cover { position: absolute; left: 12px; bottom: 46px; display: flex; gap: 8px; align-items: center; font-size: 12px; background: rgba(10, 14, 19, .7); padding: 5px 8px; border-radius: 6px; }
+#covers { display: flex; }
+#covers button { background: rgba(22, 27, 34, .85); border-radius: 0; padding: 4px 9px; font-size: 12px; }
+#covers button + button { border-left: 0; }
+#covers button:first-child { border-radius: 6px 0 0 6px; }
+#covers button:last-child { border-radius: 0 6px 6px 0; }
+#covers .on { background: #12405e; border-color: var(--accent); color: #fff; }
 .vp-legend {
   position: absolute; left: 12px; bottom: 10px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
   font-size: 12px; background: rgba(10, 14, 19, .7); padding: 5px 10px; border-radius: 6px; pointer-events: none;
