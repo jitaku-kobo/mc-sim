@@ -120,7 +120,9 @@
       for (const y of [Ya + 100, Yb - 90]) bx(g, [Math.min(xo + s * 8, xo + s * 34), y - 13, 1330], [Math.max(xo + s * 8, xo + s * 34), y + 13, 1560], dark, false);
       slats(g, 8, (i) => [[Math.min(xo - s * 2, xo + s * 9), Yb - 700, 200 + i * 44], [Math.max(xo - s * 2, xo + s * 9), Yb - 120, 222 + i * 44]]);
     }
-    bx(G.back, [-XI, Y1 - 40, 90], [XI, Y1, H], body); bx(G.back, [-XI, Y1 - 60, 0], [XI, Y1 - 25, 90], black, false);
+    const bk = new THREE.Shape([[-XI, 90], [XI, 90], [XI, H], [-XI, H]].map((q) => new THREE.Vector2(...q)));   // 背面の板。溝の先が出る所は口を空ける
+    for (const x of opt.conv ? opt.conv.in : []) bk.holes.push(new THREE.Path([[x - 93, 180], [x - 93, 330], [x + 93, 330], [x + 93, 180]].map((q) => new THREE.Vector2(...q))));
+    edge(mk(new THREE.ExtrudeGeometry(bk, { depth: 40, bevelEnabled: false }).rotateX(Math.PI / 2), body, [0, Y1, 0], G.back)); bx(G.back, [-XI, Y1 - 60, 0], [XI, Y1 - 25, 90], black, false);
     edge(mk(ext(round(2 * X, Y1 - Y0, R), 26, 4), body, [0, Ym, H], G.roof));
     edge(mk(ext(round(1080, 1000, 60), 170, 14), body, [0, Y1 - 640, H + 28], G.roof));            // Z 軸モータの上のふくらみ
     slats(G.roof, 3, (i) => [[-460 + i * 320, Y1 - 1158, H + 66], [-180 + i * 320, Y1 - 1150, H + 156]]);
@@ -187,7 +189,7 @@
     mk(cylZ(44, 16), dark, [px, py, H + 338], stand);
     // 制御盤（背面の左）
     const cx0 = -X + 60, cx1 = -20;
-const cz = opt.conv ? 520 : 120, cl0 = opt.conv ? 640 : 240;   // 横向きコンベヤがあるときは、その上をまたぐ架台に載せる
+    const cz = opt.conv ? 520 : 120, cl0 = opt.conv ? 640 : 240;   // 横向きコンベヤがあるときは、その上をまたぐ架台に載せる
     bx(stand, [cx0, Y1 + 12, cz], [cx1, Y1 + 400, 2150], body);
     if (opt.conv) {
       for (const x of [cx0 + 10, cx1 - 60]) for (const y of [Y1 + 14, Y1 + 362]) { bx(stand, [x, y, 0], [x + 50, y + 34, cz - 40], dark); bx(stand, [x - 12, y - 8, 0], [x + 62, y + 42, 10], gray, false); }
@@ -197,7 +199,7 @@ const cz = opt.conv ? 520 : 120, cl0 = opt.conv ? 640 : 240;   // 横向きコ�
     let belt = null;
     // 横向きのチップコンベヤ（背面）：左右の溝のシュートから受けて右へ送り、機械の右で持ち上げて箱へ落とす。opt.conv.in = シュートの x
     if (opt.conv) {
-      const ym = Y1 + 200, w = 140, xa = Math.min(...opt.conv.in) - 128, xb = X - 171, k = 1.435, zt = 172, U = (g, a, b, m, e) => bx(g, a, b, m, e);
+      const ym = Y1 + 200, w = 140, xa = Math.min(...opt.conv.in) - 128, xb = Math.max(X - 171, Math.max(...opt.conv.in) + 107), k = 1.435, zt = 172, U = (g, a, b, m, e) => bx(g, a, b, m, e);
       const tank = (a, b) => U(stand, a, b, gray);
       tank([xa - 30, ym - w - 13, 0], [X + 400, ym + w + 13, 34]);                                            // コンベヤが浸かるタンク。右の奥のタンクとつながる
       for (const s of [-1, 1]) tank([xa - 30, ym + s * (w + 8) - 5, 34], [X + 20, ym + s * (w + 8) + 5, 150]);
@@ -217,7 +219,12 @@ const cz = opt.conv ? 520 : 120, cl0 = opt.conv ? 640 : 240;   // 横向きコ�
       const xs = opt.conv.in.slice().sort((m, n) => m - n), hw = 104;
       const lid = (l, r) => { if (r - l < 30) return; const n = Math.max(1, Math.round((r - l) / 480)), p = (r - l) / n; for (let i = 0; i < n; i++) { U(G.back, [l + p * i + 2, ym - w - 6, zt], [l + p * (i + 1) - 2, ym + w + 6, zt + 7], gray); U(G.back, [l + p * (i + 0.5) - 45, ym + w - 40, zt + 7], [l + p * (i + 0.5) + 45, ym + w - 26, zt + 22], dark, false); } };
       let from = xa; for (const x of xs) { lid(from, x - hw); from = x + hw; } lid(from, xb);
-      for (const x of xs) edge(mk(new THREE.ExtrudeGeometry(new THREE.Shape([q(Y1 - 10, zt), q(ym + w + 6, zt), q(ym + w + 6, 225), q(ym - 40, 350), q(Y1 - 10, 350)]), { depth: 2 * hw, bevelEnabled: false }).applyMatrix4(new THREE.Matrix4().set(0, 0, 1, x - hw, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)), body, [0, 0, 0], G.back));
+      const hood = (pts, x, d) => edge(mk(new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: d, bevelEnabled: false }).applyMatrix4(new THREE.Matrix4().set(0, 0, 1, x, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)), body, [0, 0, 0], G.back));
+      const ye = ym + w + 6, y0h = Y1 - 2;
+      for (const x of xs) {   // 中は空（溝の先と下のベルトがつながる）
+        hood([q(ye - 4, zt), q(ye, zt), q(ye, 225), q(ym - 40, 350), q(y0h, 350), q(y0h, 346), q(ym - 41, 346), q(ye - 4, 222)], x - hw, 2 * hw);
+        for (const xx of [x - hw, x + hw - 4]) hood([q(y0h, zt), q(ye - 4, zt), q(ye - 4, 222), q(ym - 41, 346), q(y0h, 346)], xx, 4);
+      }
       // ベルト（ヒンジの板とさん）。端まで行ったら頭へ戻して、流れ続けて見せる
       const L = xb - xa - 12, n = Math.floor(L / 40 / 6) * 6, pt = L / n, inst = (g, m, c) => { const o = new THREE.InstancedMesh(g, m, c); o.frustumCulled = false; o.receiveShadow = true; scene.add(o); return o; };
       const beltM = mat(0x7d868e, 0.38, 0.85, { envMapIntensity: 0.9 }), sl = inst(box(pt - 5, 2 * w - 22, 5), beltM, n), cl = inst(box(4, 2 * w - 40, 30), beltM, n / 6), pn = inst(cylY(4.5, 2 * w - 14, 8), dark, n), m4 = new THREE.Matrix4();

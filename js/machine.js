@@ -99,7 +99,7 @@
       body: std(0xe8eaec, { roughness: 0.42, metalness: 0.1, envMap: ENV, envMapIntensity: 0.6 }), dark: std(0x2b3440, { roughness: 0.5, metalness: 0.35 }),
       gray: std(0x6c7782, { roughness: 0.55, metalness: 0.4 }), accent: std(0x1f6fb2, { roughness: 0.4, metalness: 0.2 }),
       cast: std(0x99a3a5, { roughness: 0.6, metalness: 0.2, envMap: ENV, envMapIntensity: 0.6 }), steel: std(0xc9ced4, { roughness: 0.25, metalness: 0.9, envMap: ENV }),
-      black: std(0x15181c, { roughness: 0.6 }), inner: std(0xa4acb3, { roughness: 0.45, metalness: 0.5, envMap: ENV, envMapIntensity: 0.6 }),
+      black: std(0x15181c, { roughness: 0.6 }),
       glass: new THREE.MeshStandardMaterial({ color: 0xa9cfe6, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, depthWrite: false, envMap: ENV, envMapIntensity: 0.7 }),
       light: std(0xffffff, { emissive: 0xfff6dd, emissiveIntensity: 1.4 }),
       chip: new THREE.MeshStandardMaterial({ color: 0xa9b0b8, metalness: 1, roughness: 0.38, envMap: ENV }),
@@ -680,9 +680,11 @@
           c.scale.setScalar(sc);
           c.position.set(Math.cos(a) * rr, Math.sin(a) * rr, tipZ + 3);
           c.userData.v = [Math.cos(a + 1.2 * (st.spin || 1)) * sp, Math.sin(a + 1.2 * (st.spin || 1)) * sp, 250 + Math.random() * 700];
-          c.visible = true; c.userData.slide = 0;
+          c.visible = true; c.userData.slide = 0; c.userData.kept = false;
         }
       } else if (!tool) cutAccum = 0;
+      let nSlide = 0;   // パンの上を流れている数。枠（MAX_FLY）を使い切らないよう、増えたら新しく残さない
+      for (const c of flying) if (c.visible && c.userData.kept) nSlide++;
       for (const c of flying) {
         if (!c.visible) continue;
         const v = c.userData.v;
@@ -700,7 +702,7 @@
         const h = surf(c.position.x, c.position.y);
         if (c.position.z <= h) {
           c.visible = false;
-          if (h < SPEC.TT && Math.abs(c.position.x) < 1000 && Math.random() < 0.4) { c.visible = true; c.userData.slide = 0.001; c.position.z = h + 5; }
+          if (h < SPEC.TT && Math.abs(c.position.x) < 1000 && (c.userData.kept || (nSlide < 200 && Math.random() < 0.4))) { c.visible = c.userData.kept = true; c.userData.slide = 0.001; c.position.z = h + 5; }
           if (h >= SPEC.TT) {   // テーブル・バイス・ワークの上に残す（テーブルと一緒に動く）
             const g = c.userData.k, m = setM[g], i = setN[g]++ % (MAX_SETTLED / NG);   // いっぱいになったら古いものから置き換える
             tmpC.scale.copy(c.scale); tmpC.rotation.set(Math.random() * 0.6, Math.random() * 0.6, Math.random() * 6.28);
@@ -723,7 +725,7 @@
       const mv = `${P.x},${P.y},${P.z},${st.door},${u},${A.rot},${toolG.userData.key}`;
       if (mv !== moveKey || st.stockCut) { moveKey = mv; shadowOld = true; }
       const flowing = bed.flow(!!(st.cool && st.door < 0.5), dt);
-      if (flowing && st.cool) cover.convey(dt);
+      if (flowing && st.cool && st.door < 0.5) cover.convey(dt);
       if (flowing || shadowOld || st.spin || coolFx.n || coolWas || chipsFly) redraw = true;
       coolWas = coolFx.n;
     }

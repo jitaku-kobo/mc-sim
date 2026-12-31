@@ -22,12 +22,13 @@
   const troughZ = (y) => 300 - Math.min(1, Math.max(0, (y - PAN.y0) / (PAN.y1 - PAN.y0))) * 105 - Math.max(0, y - PAN.y1) * 0.09;   // 溝の底の高さ（300→195、奥へ下がる）
   const slopeZ = (ax) => PAN.zb - (ax - PAN.xb) * (PAN.zb - PAN.zi) / (PAN.xi - PAN.xb);
   const outZ = (ax) => PAN.zi + (ax - PAN.xo) * (PAN.zw - PAN.zi) / (PAN.xw - PAN.xo);
-  /** 機内の (x, y) で液や切りくずが当たる面の高さ。ox・oy = テーブル・サドルのずれ */
-  function floorAt(x, y, ox, oy) {
+  /** 機内の (x, y) で液や切りくずが当たる面の高さ。ox・oy = テーブル・サドルのずれ、bare = カバー［なし］（サドルとベッドの上面に当たる） */
+  function floorAt(x, y, ox, oy, bare) {
     const ax = Math.abs(x), ly = y - oy;
-    if (ax < SAD.cap && Math.abs(ly) < XC.W + 5) return XC.z + XC.h - Math.abs(ly) / XC.W * XC.ridge;
+    if (bare && ax < SAD.x && ly > SAD.y0 && ly < SAD.y1) return 712;
+    if (!bare && ax < SAD.cap && Math.abs(ly) < XC.W + 5) return XC.z + XC.h - Math.abs(ly) / XC.W * XC.ridge;
     if (y < PAN.y0 || y > PAN.y1 || ax > PAN.xw) return 640;
-    if (ax < YC.W) return y < COLY ? YC.z + YC.h - ax / YC.W * YC.ridge : 640;
+    if (ax < YC.W) return y < COLY ? bare ? 554 : YC.z + YC.h - ax / YC.W * YC.ridge : 640;
     if (ax < PAN.xi) return slopeZ(ax);
     return ax < PAN.xo ? troughZ(y) : outZ(ax);
   }
@@ -47,7 +48,7 @@
     const cyl = (r, h, ax, s = 24) => { const g = new THREE.CylinderGeometry(r, r, h, s); return ax === 'x' ? g.rotateZ(Math.PI / 2) : ax === 'z' ? g.rotateX(Math.PI / 2) : g; };
     const mat = (color, roughness, metalness, k = 0.8) => new THREE.MeshStandardMaterial({ color, roughness, metalness, envMap: env, envMapIntensity: k });
     const sheet = mat(0x9aa4ad, 0.4, 0.72), sheetIn = mat(0x87919b, 0.46, 0.7), cover = mat(0xb4bcc3, 0.3, 0.85, 0.9), rail = mat(0xd3d8dc, 0.2, 0.95, 1);
-    const block = mat(0x59626b, 0.35, 0.8), rubber = mat(0x17191c, 0.75, 0.05), bolt = mat(0x33393f, 0.4, 0.8), cast = mat(0x7d888b, 0.62, 0.2, 0.55), motor = mat(0x23282d, 0.45, 0.35), belt = mat(0x6d767e, 0.38, 0.85), pipeM = mat(0xc4cace, 0.25, 0.9, 1);
+    const block = mat(0x59626b, 0.35, 0.8), rubber = mat(0x17191c, 0.75, 0.05), bolt = mat(0x33393f, 0.4, 0.8), cast = mat(0x7d888b, 0.62, 0.2, 0.55), motor = mat(0x23282d, 0.45, 0.35), pipeM = mat(0xc4cace, 0.25, 0.9, 1);
     [sheet, sheetIn].forEach((m) => { m.side = THREE.DoubleSide; m.shadowSide = THREE.BackSide; });
     const lineM = new THREE.LineBasicMaterial({ color: 0x3a4248, transparent: true, opacity: 0.4 });
     const edge = (m) => { m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 25), lineM)); return m; };
@@ -136,8 +137,9 @@
     }
     bolts(inF, [-330, 330], steps(-470, 410, 80), 592);
     const SY = 592;
-    inF.add(mk(cyl(17, 900, 'y'), rail, [0, -22, SY]));
-    for (const y of [-470, 408]) { boxAt(inF, [-75, y - 22, BT + 3], [75, y + 22, 632], cast, 0x3a4248); inF.add(mk(cyl(32, 50, 'y'), bolt, [0, y, SY])); }
+    inF.add(mk(cyl(17, 740, 'y'), rail, [0, 58, SY]));
+    boxAt(inF, [-26, -346, SY - 26], [26, -332, SY + 26], bolt); boxAt(inF, [-33, -490, SY - 33], [33, -346, SY + 33], motor, 0x000000);   // Y のサーボモータ（手前。サドルの下に入る高さ）
+    for (const y of [-310, 408]) { boxAt(inF, [-75, y - 22, BT + 3], [75, y + 22, 622], cast, 0x3a4248); inF.add(mk(cyl(32, 50, 'y'), bolt, [0, y, SY])); }
 
     // ================= サドル（鋳物） =================
     profY(saddleG, [[-404, 626], [404, 626], [430, 646], [SAD.x - 6, 682], [SAD.x - 6, 712], [-SAD.x + 6, 712], [-SAD.x + 6, 682], [-430, 646]], SAD.y0, SAD.y1, cast, 6);
@@ -195,7 +197,7 @@
         const s = sets[k], dir = _p.set(1, 0, 0).applyMatrix4(s.R).clone();
         for (let j = 0; j < s.n; j++) {
           const d = s.n > 1 ? j * Math.max(0, D - s.len) / (s.n - 1) : 0, w = (s.W - s.st * j) / s.W, h = (s.h - s.st * j) / s.h;
-          _q.copy(s.R).scale(_s.set(s.len / len0, w * (s.kw || 1), h)).setPosition(x + dir.x * d, y + dir.y * d, z + dir.z * d);
+          _q.copy(s.R).scale(_s.set(s.len / len0, w, h)).setPosition(x + dir.x * d, y + dir.y * d, z + dir.z * d);
           ms.forEach((m) => { m.setMatrixAt(s.at + j, _q); m.instanceMatrix.needsUpdate = true; });
         }
       };
@@ -281,7 +283,7 @@
       if (on) for (const c of coils) c.rotation.y += dt * 2.2;   // ＋の向きで、らせんが奥へ進む
       return true;
     }
-    return { set, flow, floorAt, drift, PAN, SAD, XC };
+    return { set, flow, floorAt: (x, y, ox, oy) => floorAt(x, y, ox, oy, !tele.visible), drift, PAN, SAD, XC };
   }
-  global.MCBED = { create, floorAt };
+  global.MCBED = { create };
 })(window);
