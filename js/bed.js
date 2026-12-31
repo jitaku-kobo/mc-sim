@@ -1,6 +1,6 @@
 /* 機械の足まわり（3 軸用）：ベッド・オイルパン・サドル・X/Y の送り・テレスコカバー・クーラントの流れ。
    見た目だけで、当たり判定・加工には使わない。座標は世界座標（x = 右、y = 奥、z = 上、mm）。
-   液の道すじ：カバーの屋根・テーブル → ベッド両脇の斜面 → 左右の溝（奥へ下がる）→ 左の溝はベッドの後ろの下をくぐって右へ → 右の溝の奥の口 → チップコンベヤ */
+   液と切りくずの道すじ：カバーの屋根・テーブル → ベッド両脇の斜面 → 左右の溝（奥へ下がる。コイルコンベヤが奥へ送る）→ 背面の口 → 背面の横向きチップコンベヤ（js/cover.js）→ 機械の右へ */
 (function (global) {
   'use strict';
   const THREE = global.THREE;
@@ -12,18 +12,14 @@
     xi: 680, zi: 330,            // 斜面の下端 = 溝の内側の縁
     xo: 865,                     // 溝の外側の縁
     xw: 1004, zw: 640, zt: 700,  // 外側の斜面の上端と、立ち上がりの上端
-    cy0: 1145, cy1: 1325,        // 後ろの横の溝（ベッドの下をくぐる）
+    yc: 1476,                    // 溝の先のシュートの端（背面のチップコンベヤの上）
   };
   const SAD = { y0: -160, y1: 130, x: 600, cap: 720 };   // サドル（前後）、X カバーの外側の端
   const BASE = 250;              // テーブルの下の台の半幅（X カバーの内側の端が付く）
   const COLY = 432;              // Y の後ろカバーの奥の端（コラムの前の板）
   const XC = { W: 200, h: 146, ridge: 30, z: 690, len: 170, n: 5, st: 4 };
   const YC = { W: 456, h: 120, ridge: 45, z: 535, st: 4 };
-  const troughZ = (x, y) => {    // 溝の底の高さ（左は 300→215、右は 300→195、横の溝は左から右へ）
-    const t = Math.min(1, Math.max(0, (y - PAN.y0) / (PAN.y1 - PAN.y0)));
-    return 300 - t * (x < 0 ? 85 : 105);
-  };
-  const crossZ = (x) => 204 - (x + PAN.xi) / (2 * PAN.xi) * 8;
+  const troughZ = (y) => 300 - Math.min(1, Math.max(0, (y - PAN.y0) / (PAN.y1 - PAN.y0))) * 105 - Math.max(0, y - PAN.y1) * 0.09;   // 溝の底の高さ（300→195、奥へ下がる）
   const slopeZ = (ax) => PAN.zb - (ax - PAN.xb) * (PAN.zb - PAN.zi) / (PAN.xi - PAN.xb);
   const outZ = (ax) => PAN.zi + (ax - PAN.xo) * (PAN.zw - PAN.zi) / (PAN.xw - PAN.xo);
   /** 機内の (x, y) で液や切りくずが当たる面の高さ。ox・oy = テーブル・サドルのずれ */
@@ -33,7 +29,7 @@
     if (y < PAN.y0 || y > PAN.y1 || ax > PAN.xw) return 640;
     if (ax < YC.W) return y < COLY ? YC.z + YC.h - ax / YC.W * YC.ridge : 640;
     if (ax < PAN.xi) return slopeZ(ax);
-    return ax < PAN.xo ? troughZ(x, y) : outZ(ax);
+    return ax < PAN.xo ? troughZ(y) : outZ(ax);
   }
 
   /** パンの上の切りくずが流れる向きと速さ [vx, vy] mm/s */
@@ -41,8 +37,6 @@
     const ax = Math.abs(x), s = x < 0 ? -1 : 1, ly = y - oy;
     if (ax < SAD.cap && Math.abs(ly) < XC.W + 5) return [0, (ly < 0 ? -1 : 1) * 260];
     if (ax >= PAN.xo - 12) return [-s * 420, 0];
-    if (x < -PAN.xi + 10 && ax >= PAN.xi) return y > PAN.cy0 + 90 ? [300, 0] : [ax < 740 ? -60 : 0, 170];
-    if (y > PAN.cy0 && x < PAN.xi + 40) return [300, 0];
     return ax < PAN.xi + 12 ? [s * (ax < PAN.xb ? 260 : 520), 0] : [0, 150];
   }
 
@@ -73,19 +67,21 @@
 
     // ================= ベッド（鋳物）：上はガイドの幅だけ、両脇はパンの斜面の下に入る =================
     const BY0 = -500, BT = 554;
-    profY(fix, [[-425, BT], [-425, 510], [-600, 362], [-600, 90], [600, 90], [600, 362], [425, 510], [425, BT]], BY0, 1120, M.cast, 4);
-    profY(fix, [[-425, BT], [-425, 510], [-540, 412], [-540, 400], [540, 400], [540, 412], [425, 510], [425, BT]], 1121, yEnd, M.cast, 4);   // 後ろは下を空けて横の溝を通す
+    profY(fix, [[-425, BT], [-425, 510], [-600, 362], [-600, 90], [600, 90], [600, 362], [425, 510], [425, BT]], BY0, yEnd, M.cast, 4);
     for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const y = -400 + i * 280; boxAt(fix, [Math.min(s * 598, s * 632), y, 90], [Math.max(s * 598, s * 632), y + 36, 350], M.cast, 0x3a4248); }
-    for (const x of [-520, 0, 520]) for (const y of [-410, 330, 1040]) { fix.add(mk(cyl(62, 24, 'z', 32), M.dark, [x, y, 12])); fix.add(mk(cyl(24, 70, 'z'), M.steel, [x, y, 58])); }
+    for (const x of [-520, 0, 520]) for (const y of [-410, 400, 1210]) { fix.add(mk(cyl(62, 24, 'z', 32), M.dark, [x, y, 12])); fix.add(mk(cyl(24, 70, 'z'), M.steel, [x, y, 58])); }
 
     // ================= オイルパン（板金） =================
-    const { y0, y1, xb, zb, xi, zi, xo, xw, zw, zt, cy0, cy1 } = PAN;
+    const { y0, y1, xb, zb, xi, zi, xo, xw, zw, zt, yc } = PAN;
     for (const s of [-1, 1]) {
-      const T = (y) => troughZ(s, y), f = s > 0 ? (a) => a : (a) => a.slice().reverse();
+      const T = troughZ, f = s > 0 ? (a) => a : (a) => a.slice().reverse();
       quad(fix, f([[s * xb, y0, zb], [s * xi, y0, zi], [s * xi, y1, zi], [s * xb, y1, zb]]), sheet);           // ベッド側の急な斜面
       quad(fix, f([[s * xo, y0, zi], [s * xw, y0, zw], [s * xw, y1, zw], [s * xo, y1, zi]]), sheet);           // 外側の斜面
       quad(fix, f([[s * xi, y0, T(y0)], [s * xo, y0, T(y0)], [s * xo, y1, T(y1)], [s * xi, y1, T(y1)]]), sheetIn);   // 溝の底（奥へ下がる）
-      quad(fix, f([[s * xi, y0, zi], [s * xi, y0, T(y0)], [s * xi, cy0, T(cy0)], [s * xi, cy0, zi]]), sheetIn); // 溝の内側の壁（奥は横の溝の口）
+      quad(fix, f([[s * xi, y0, zi], [s * xi, y0, T(y0)], [s * xi, y1, T(y1)], [s * xi, y1, zi]]), sheetIn);
+      // 背面の口から出るシュート：チップコンベヤの上まで延ばす
+      quad(fix, f([[s * xi, y1, T(y1)], [s * xo, y1, T(y1)], [s * xo, yc, T(yc)], [s * xi, yc, T(yc)]]), sheetIn);
+      for (const x of [xi, xo]) quad(fix, [[s * x, y1, T(y1)], [s * x, yc, T(yc)], [s * x, yc, zi - 20], [s * x, y1, zi]], sheet);
       quad(fix, f([[s * xo, y0, T(y0)], [s * xo, y0, zi], [s * xo, y1, zi], [s * xo, y1, T(y1)]]), sheetIn);
       boxAt(fix, [Math.min(s * xw, s * (xw + 3)), y0, zw], [Math.max(s * xw, s * (xw + 3)), y1, zt], sheet, 0x3a4248);        // 立ち上がりと、内側へ折った水返し
       boxAt(fix, [Math.min(s * xw, s * (xw - 26)), y0, zt - 3], [Math.max(s * xw, s * (xw - 26)), y1, zt], sheet);
@@ -108,34 +104,24 @@
       }
       for (const y of [-380, 380, 1060]) boxAt(fix, [Math.min(s * 838, s * 862), y, 0], [Math.max(s * 838, s * 862), y + 40, T(y) - 2], M.dark);   // パンの脚
     }
-    quad(fix, [[-xi, cy0, crossZ(-xi)], [xi, cy0, crossZ(xi)], [xi, cy1, crossZ(xi)], [-xi, cy1, crossZ(-xi)]], sheetIn);
-    for (const y of [cy0, cy1]) quad(fix, [[-xi, y, crossZ(-xi)], [xi, y, crossZ(xi)], [xi, y, 330], [-xi, y, 330]], sheetIn);
-    // 手前と奥の板。右の奥は、コンベヤへ落ちる口を空ける
+    // 手前と奥の板。奥の左右は、シュートへ出る口を空ける
     const end = (y, pts) => profY(fix, pts, y - 1.5, y + 1.5, sheet);
     end(y0, [[-xw, zt], [-xw, 270], [xw, 270], [xw, zt], [900, zt], [820, 610], [-820, 610], [-900, zt]]);
     boxAt(fix, [-820, y0, 607], [820, y0 + 22, 610], sheet);                                  // 手前の水返し
-    end(y1, [[-xw, zt], [-xw, 200], [xi, 200], [xi, zi], [xo, zi], [xo, 200], [xw, 200], [xw, zt]]);
+    end(y1, [[-xw, zt], [-xw, 200], [-xo, 200], [-xo, zi], [-xi, zi], [-xi, 200], [xi, 200], [xi, zi], [xo, zi], [xo, 200], [xw, 200], [xw, zt]]);
 
-    // 右の溝：ヒンジベルトの切りくずコンベヤ（ベルトの板・さん・横の羽根）
-    {
-      const n = 46, p = (y1 - y0 - 20) / n, a = Math.atan2(105, y1 - y0);
-      for (let i = 0; i < n; i++) {
-        const y = y0 + 14 + p * (i + 0.5), z = troughZ(1, y) + 14;
-        const b = mk(box(162, p - 5, 5), belt, [772, y, z]); b.rotation.x = -a; fix.add(b);
-        const h = mk(cyl(4.5, 166, 'x', 8), bolt, [772, y + p / 2, z]); fix.add(h);
-        if (i % 6 === 3) fix.add(mk(box(150, 4, 24), belt, [772, y, z + 13]));
-        for (const s of [-1, 1]) fix.add(mk(box(3, p + 6, 26), belt, [772 + s * 83, y, z + 10]));
-      }
-    }
-    // 左の溝：コイルコンベヤ（ばねの形のらせん）。クーラントが出ている間は回る
+    // 左右の溝：コイルコンベヤ（ばねの形のらせん）。切りくずを奥へ送る。クーラントが出ている間は回る
     class Coil extends THREE.Curve {
       constructor(r, L, pitch) { super(); this.r = r; this.L = L; this.n = L / pitch; }
       getPoint(t, v = new THREE.Vector3()) { const a = t * this.n * Math.PI * 2; return v.set(Math.cos(a) * this.r, t * this.L, Math.sin(a) * this.r); }
     }
-    const coilM = mat(0x8b949c, 0.35, 0.9), coilTilt = new THREE.Group(), LC = cy1 - y0 - 60;
-    coilTilt.position.set(-772, y0 + 30, troughZ(-1, y0 + 30) + 58); coilTilt.rotation.x = -Math.atan2(85, y1 - y0); scene.add(coilTilt);
-    const coil = mk(new THREE.TubeGeometry(new Coil(46, LC, 82), Math.round(LC / 82) * 16, 6, 6), coilM); coilTilt.add(coil);
-    fix.add(mk(cyl(34, 40, 'y'), motor, [-772, y0 - 8, troughZ(-1, y0) + 58]));
+    const coilM = mat(0x8b949c, 0.35, 0.9), LC = yc - y0 - 40;
+    const coils = [-1, 1].map((sd) => {
+      const g = new THREE.Group(); g.position.set(sd * 772, y0 + 30, troughZ(y0 + 30) + 58); g.rotation.x = -Math.atan2(105, y1 - y0); scene.add(g);
+      const c = mk(new THREE.TubeGeometry(new Coil(46, LC, 82), Math.round(LC / 82) * 14, 6, 6), coilM); g.add(c);
+      fix.add(mk(cyl(34, 40, 'y'), motor, [sd * 772, y0 - 8, troughZ(y0) + 58]));
+      return c;
+    });
 
     // ガイド・ねじ・モータは、カバーを付けている間は見えないので描かない（カバー［なし］のときだけ出す）
     const inF = new THREE.Group(), inS = new THREE.Group(), inT = new THREE.Group(); scene.add(inF); saddleG.add(inS); tableG.add(inT);
@@ -280,9 +266,8 @@
       for (const s of [-1, 1]) {
         patch(36, 3, H, 330, (u, v) => { const y = y0 + H * u, ax = xb + 8 + (xi - xb - 8) * v; return [s * ax, y, slopeZ(ax) + 5, G(y) * (0.55 + 0.45 * v)]; });
         patch(48, 3, H, 340, (u, v) => { const y = y0 + H * u, ax = 948 - (948 - xo) * v; return [s * ax, y, outZ(ax) + 5, (0.25 + 0.45 * Math.pow(Math.abs(Math.cos((y + 400) / 300 * Math.PI)), 6)) * sm(v * 4 + 0.3)]; });
-        patch(3, 24, xo - xi, H, (u, v) => { const y = y0 + (s > 0 ? H : cy1 - y0) * v; return [s * (xi + 3 + (xo - xi - 6) * u), y, troughZ(s, y) + (s > 0 ? 10 : 16), 0.35 + 0.65 * sm((y + 380) / 500)]; });
+        patch(3, 26, xo - xi, yc - y0, (u, v) => { const y = y0 + (yc - y0) * v; return [s * (xi + 3 + (xo - xi - 6) * u), y, troughZ(y) + 14, 0.35 + 0.65 * sm((y + 380) / 500)]; });
       }
-      patch(2, 12, cy1 - cy0, 2 * xi, (u, v) => { const x = -xi + 2 * xi * v; return [x, cy0 + 4 + (cy1 - cy0 - 8) * u, crossZ(x) + 12, 0.95]; });
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I); g.computeVertexNormals();
       const m = new THREE.Mesh(g, filmM); m.receiveShadow = true; m.visible = false; m.renderOrder = 1; scene.add(m); return m;
@@ -293,7 +278,7 @@
       wet = on ? Math.min(1, wet + dt / 1.5) : Math.max(0, wet - dt / 4);   // 出し始めは 1.5 秒で広がり、止めると 4 秒かけて引く
       film.visible = wet > 0; if (!wet) return false;
       filmM.opacity = 0.8 * wet; tex.offset.y = (tex.offset.y + dt * 1.5) % 1;
-      if (on) coil.rotation.y -= dt * 2.2;
+      if (on) for (const c of coils) c.rotation.y += dt * 2.2;   // ＋の向きで、らせんが奥へ進む
       return true;
     }
     return { set, flow, floorAt, drift, PAN, SAD, XC };

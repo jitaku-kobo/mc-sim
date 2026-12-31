@@ -263,7 +263,7 @@
       return { AH, NP, disc, pots, arm, ends, content: [], rot: 0, ex: null };
     })();
     // --- 外装カバー・操作盤・表示灯・制御盤・コンベヤ・タンク（js/cover.js） ---
-    const cover = global.MCCOVER.create({ scene, M, env: ENV, textPlane, drawPendant, X: W2, Y0: yy(0), Y1: yy(DEP), H, door: DOOR, title: 'VERTICAL MACHINING CENTER  V-560', accent: 0x1f6fb2, style: 'a', conv: { x: 772, w: 130 } });
+    const cover = global.MCCOVER.create({ scene, M, env: ENV, textPlane, drawPendant, X: W2, Y0: yy(0), Y1: yy(DEP), H, door: DOOR, title: 'VERTICAL MACHINING CENTER  V-560', accent: 0x1f6fb2, style: 'a', conv: { in: [-772, 772] }, mist: { x: 802, y: 930 } });
     const screen = cover.screen;
 
     // ================= ワーク・バイス（テーブルと一緒に動く） =================
@@ -686,7 +686,7 @@
       for (const c of flying) {
         if (!c.visible) continue;
         const v = c.userData.v;
-        if (c.userData.slide) {   // パンの上：斜面を下り、溝を通ってコンベヤの口まで流れる
+        if (c.userData.slide) {   // パンの上：斜面を下り、溝を通って背面の口まで流れる
           const p = c.position, f = bed.drift(p.x, p.y, ox, oy);
           p.x += f[0] * dt; p.y += f[1] * dt; c.rotation.z += dt * 3; c.userData.slide += dt;
           const h = surf(p.x, p.y) + 5;
@@ -723,6 +723,7 @@
       const mv = `${P.x},${P.y},${P.z},${st.door},${u},${A.rot},${toolG.userData.key}`;
       if (mv !== moveKey || st.stockCut) { moveKey = mv; shadowOld = true; }
       const flowing = bed.flow(!!(st.cool && st.door < 0.5), dt);
+      if (flowing && st.cool) cover.convey(dt);
       if (flowing || shadowOld || st.spin || coolFx.n || coolWas || chipsFly) redraw = true;
       coolWas = coolFx.n;
     }
