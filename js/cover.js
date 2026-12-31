@@ -191,11 +191,15 @@
     for (let i = 0; i < 2; i++) { const w = (cx1 - cx0) / 2, x = cx0 + i * w; bx(stand, [x + 8, Y1 + 400, 140], [x + w - 8, Y1 + 412, 2130], body); bx(stand, [x + w - 60, Y1 + 412, 1080], [x + w - 32, Y1 + 432, 1300], dark, false); slats(stand, 6, (k) => [[x + 80, Y1 + 412, 240 + k * 40], [x + w - 100, Y1 + 418, 260 + k * 40]]); }
     // チップコンベヤ（背面の右）と切りくずの箱
     {
-      const cxm = 400, yp = (y, z) => new THREE.Vector2(y, z);
+      const cxm = opt.conv ? opt.conv.x : 400, cw = opt.conv ? opt.conv.w : 210, yp = (y, z) => new THREE.Vector2(y, z);
       const sh = new THREE.Shape([yp(Y1 - 60, 120), yp(Y1 + 380, 120), yp(Y1 + 760, 980), yp(Y1 + 1010, 980), yp(Y1 + 1010, 1190), yp(Y1 + 650, 1190), yp(Y1 + 290, 340), yp(Y1 - 60, 340)]);
-      edge(mk(new THREE.ExtrudeGeometry(sh, { depth: 420, bevelEnabled: true, bevelThickness: 6, bevelSize: 6, bevelSegments: 1 }).applyMatrix4(new THREE.Matrix4().set(0, 0, 1, cxm - 210, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)), gray, [0, 0, 0], stand));
-      bx(stand, [cxm - 170, Y1 + 840, 830], [cxm + 170, Y1 + 980, 980], dark); mk(cylX(62, 150), dark, [cxm + 290, Y1 + 760, 1100], stand);
-      for (const s of [-1, 1]) bx(stand, [cxm + s * 180 - 20, Y1 + 590, 0], [cxm + s * 180 + 20, Y1 + 640, 640], gray, false);
+      edge(mk(new THREE.ExtrudeGeometry(sh, { depth: 2 * cw, bevelEnabled: true, bevelThickness: 6, bevelSize: 6, bevelSegments: 1 }).applyMatrix4(new THREE.Matrix4().set(0, 0, 1, cxm - cw, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)), gray, [0, 0, 0], stand));
+      bx(stand, [cxm - cw + 40, Y1 + 840, 830], [cxm + cw - 40, Y1 + 980, 980], dark); mk(cylX(62, 150), dark, [cxm + cw + 80, Y1 + 760, 1100], stand);
+      for (const s of [-1, 1]) bx(stand, [cxm + s * (cw - 30) - 20, Y1 + 590, 0], [cxm + s * (cw - 30) + 20, Y1 + 640, 640], gray, false);
+      if (opt.conv) {   // パンの溝からの口と、コンベヤが浸かるタンク（右の奥のタンクとつながる）
+        bx(stand, [cxm - cw + 34, Y1 - 67, 205], [cxm + cw - 34, Y1 - 65, 325], black, false);
+        bx(stand, [cxm - cw - 60, Y1 + 14, 0], [X + 400, Y1 + 420, 112], gray); bx(stand, [X + 14, Y1 - 60, 0], [X + 400, Y1 + 420, 300], gray); bx(stand, [X + 8, Y1 - 54, 300], [X + 406, Y1 + 426, 314], dark);
+      }
       const a = [cxm - 250, Y1 + 690], b = [cxm + 250, Y1 + 1130];
       for (const [p, q] of [[[a[0], a[1], 40], [a[0] + 16, b[1], 520]], [[b[0] - 16, a[1], 40], [b[0], b[1], 520]], [[a[0], a[1], 40], [b[0], a[1] + 16, 520]], [[a[0], b[1] - 16, 40], [b[0], b[1], 520]], [[a[0], a[1], 40], [b[0], b[1], 56]]]) bx(stand, p, q, accent);
       for (const x of [a[0] + 50, b[0] - 50]) for (const y of [a[1] + 50, b[1] - 50]) mk(cylX(22, 24, 16), black, [x, y, 22], stand);

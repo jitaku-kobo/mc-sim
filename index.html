@@ -511,7 +511,7 @@ window.THREE = THREE;
 window.OrbitControls = OrbitControls;
 window.RoomEnvironment = RoomEnvironment;
 // 自作のファイルは普通の <script> で順に読む（file:// で開いても動くように）
-const files = ['js/samples.js', 'js/gcode.js', 'js/stock.js', 'js/cover.js', 'js/machine.js', 'js/probe.js', 'js/app.js'];
+const files = ['js/samples.js', 'js/gcode.js', 'js/stock.js', 'js/cover.js', 'js/bed.js', 'js/machine.js', 'js/probe.js', 'js/app.js'];
 (function next(i) {
   if (i >= files.length) { document.getElementById('loading').remove(); return; }
   const s = document.createElement('script');
