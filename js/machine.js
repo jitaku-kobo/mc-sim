@@ -225,8 +225,8 @@
     }
     // --- ATC（ダブルアーム式・円盤マガジン） ---
     const atc = (() => {
-      const AH = 250, AZ = ZH - 9, piv = [-AH, 0];
-      const R = 200, NP = SPEC.pots, mc0 = [-2 * AH - R, 0];
+      const AH = 340, AZ = ZH - 9, piv = [-AH, 0];
+      const R = 200, NP = SPEC.pots, mc0 = [-2 * AH, R];   // マガジンは受け渡しのポットの奥。待機中のアームが主軸頭から離れ、間に仕切りとシャッターが入る
       const potM = new THREE.MeshStandardMaterial({ color: 0x3d444c, metalness: 0.7, roughness: 0.4, envMap: ENV });
       const armM = new THREE.MeshStandardMaterial({ color: 0x59636d, metalness: 0.8, roughness: 0.32, envMap: ENV });
       const disc = new THREE.Group(); disc.position.set(mc0[0], mc0[1], 0); scene.add(disc);
@@ -243,14 +243,14 @@
       {   // マガジンとアームの台。外壁ではなく、コラムの左の側面から張り出して支える
         const yc = yy(COL), c = 0x3a4248;
         fix.add(mk(cylZ(70, 120), M.dark, [mc0[0], mc0[1], ZH + 145]));                                   // 割出しモータ
-        boxAt(fix, [mc0[0] - 80, -80, ZH + 205], [mc0[0] + 80, yc + 200, ZH + 275], M.cast, c);             // マガジンの上を通る腕
+        boxAt(fix, [mc0[0] - 80, mc0[1] - 80, ZH + 205], [mc0[0] + 80, yc + 200, ZH + 275], M.cast, c);             // マガジンの上を通る腕
         boxAt(fix, [mc0[0] - 80, yc + 60, ZH + 205], [-340, yc + 200, ZH + 275], M.cast, c);               // コラムへ渡す梁
         boxAt(fix, [-366, yc + 20, ZH + 60], [-336, yc + 310, ZH + 420], M.cast, c);                       // コラムへの取付け板とボルト
         for (const y of [60, 270]) for (const z of [100, 380]) fix.add(mk(cylX(13, 14, 6), M.dark, [-372, yc + y, ZH + z]));
         prof(fix, [[-560, ZH + 205], [-366, ZH + 205], [-366, ZH + 75]].map(([x, z]) => [x, z]), 0, 24, M.cast, 0).applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, -1, yc + 142, 0, 1, 0, 0, 0, 0, 0, 1));   // 斜めの控え
       }
       boxAt(fix, [-AH - 40, -40, ZH + 100], [-AH + 40, 40, ZH + 260], M.cast, 0x3d463f);       // ギヤボックス
-      boxAt(fix, [-310, 0, ZH + 200], [-252, yy(COL), ZH + 260], M.cast, 0x3d463f);             // コラムへの腕
+      boxAt(fix, [-AH - 20, 0, ZH + 200], [-AH + 38, yy(COL), ZH + 260], M.cast, 0x3d463f);             // コラムへの腕
       const arm = new THREE.Group(); arm.position.set(piv[0], piv[1], 0); scene.add(arm);
       arm.add(mk(cylZ(14, 100), M.steel, [0, 0, AZ + 55]));
       arm.add(mk(cylZ(46, 50), armM, [0, 0, AZ + 5]));
@@ -260,8 +260,22 @@
         arm.add(mk(box(16, 20, 26), M.dark, [e * (AH - 30), 0, AZ]));
       }
       const ends = [1, -1].map((e) => { const g = new THREE.Group(); g.position.set(e * AH, 0, ZH); arm.add(g); return g; });
-      return { AH, NP, disc, pots, arm, ends, content: [], rot: 0, ex: null };
+      return { AH, NP, disc, pots, arm, ends, content: [], rot: 0, ex: null, face: -Math.PI / 2 };   // face = 交換するポットの向き（手前＝−Y）
     })();
+    // --- ATC 室（マガジンとアームを囲う箱とシャッター。js/atcroom.js）。テーブルとワークは箱の下を通る ---
+    let room = null, roomZ = 0;
+    /** 箱の底と口の下端の高さを段取りに合わせる。top = 素材の上面、len = いちばん長い工具の突出し。
+        ふだんは 1272。素材が高ければ上げ、工具が長ければ下げる（両方は無理なら素材を優先） */
+    function fitRoom(top, len) {
+      const z = Math.round(Math.max(top + 52, Math.min(1272, ZH - 110 - SPEC.HOLDER_L - len - 15)));   // 110 = 工具を抜く下降量
+      if (z === roomZ) return false;
+      if (room) room.dispose();
+      roomZ = z;
+      room = global.MCATC.create({ scene, env: ENV, pack: global.MCCOVER.pack, s: -1, x: 275, xo: 1008, y0: -430, y1: 500, step: { x: 385, y: 428 }, zi: z - 32, zo: z + 13, top: H - 6, open: { y: 402, z0: z, z1: 1720, lip: 18 } });
+      return true;
+    }
+    fitRoom(0, 0);
+    let peek = false;   // ［ATC］の視点のときは、手前の板を外して中を見せる
     // --- 外装カバー・操作盤・表示灯・制御盤・コンベヤ・タンク（js/cover.js） ---
     const cover = global.MCCOVER.create({ scene, M, env: ENV, textPlane, drawPendant, X: W2, Y0: yy(0), Y1: yy(DEP), H, door: DOOR, title: 'VERTICAL MACHINING CENTER  V-560', accent: 0x1f6fb2, style: 'a', conv: { in: [-772, 772] }, mist: { x: 802, y: 930 } });
     const screen = cover.screen;
@@ -453,7 +467,7 @@
               z = h + 1; this.kind[i] = 1; life = Math.min(life, 0.25 + Math.random() * 0.2);
             } else life = 0;
           }
-          if (life <= 0 || y < -515 || Math.abs(x) > 1004) continue;   // 機内の壁の外へは出さない
+          if (life <= 0 || y < -515 || Math.abs(x) > 1004 || room.inside(x, y, z)) continue;   // 機内の壁の外と ATC 室の中へは入れない
           const kj = j * 3;
           this.p[kj] = x; this.p[kj + 1] = y; this.p[kj + 2] = z;
           this.v[kj] = this.v[k]; this.v[kj + 1] = this.v[k + 1]; this.v[kj + 2] = this.v[k + 2];
@@ -539,12 +553,13 @@
       all: { name: tl('外観'), t: [80, 150, 1180], p: [-3100, -5300, 3000] },
       inside: { name: tl('機内'), t: [0, -40, 1060], p: [420, -700, 1420] },
       tool: { name: tl('工具アップ'), t: [0, 0, 1040], p: [170, -330, 1130] },
-      atc: { name: 'ATC', t: [-380, 0, 1530], p: [-1250, 900, 1900] },
+      atc: { name: 'ATC', t: [-430, 40, 1540], p: [-180, -1400, 2080] },
       work: { name: tl('ワーク'), t: [0, 0, 1070], p: [0, -330, 1330] },
       front: { name: tl('正面'), t: [0, 0, 1050], p: [0, -1250, 1150] },
     };
     function setView(name) {
       const v = VIEWS[name]; if (!v) return;
+      peek = name === 'atc';
       cover.set(name === 'all' ? 'full' : 'cut');   // 外観はカバーを全部付け、機内などは手前と天井のカバーだけ外す
       camera.position.set(...v.p); controls.target.set(...v.t); controls.update();
     }
@@ -563,7 +578,7 @@
     const _v = new THREE.Vector3();
     /**
      * st: { pos(機械), tool(主軸の工具 {type,dia,len} or null), toolNo, spin(-1/0/1), S, cool, door(0〜1),
-     *       atc: {u, prev, next} | null, tsel, tools: {T: tool}, removed(このコマに削った体積 mm³), lamp: 'run'|'stop'|'alarm'|'off', screen:{...} }
+     *       atc: {u, prev, next} | null, shutter(0〜1。0 より大きければ ATC のシャッターを開ける。値は少なくとも開いている量), tsel, tools: {T: tool}, removed(このコマに削った体積 mm³), lamp: 'run'|'stop'|'alarm'|'off', screen:{...} }
      */
     function update(st, dt) {
       const P = st.pos;
@@ -585,6 +600,8 @@
         nums.slice(0, A.NP).forEach((t, k) => { A.content[k] = t; });
       }
       const u = st.atc ? st.atc.u : -1;
+      if (!st.atc && fitRoom(stockInfo ? stockInfo.top : 0, Object.values(st.tools).reduce((m, t) => Math.max(m, t.len || 0), 0))) shadowOld = true;
+      if (room.set(!!st.shutter, u >= 0 ? 1 : st.shutter || 0, peek, cover.mode !== 'none', dt)) shadowOld = true;   // シャッター：アームが動く前に開き、戻ったら閉じる
       const sm = (w) => { w = Math.min(1, Math.max(0, w)); return w * w * (3 - 2 * w); };
       if (u >= 0 && !A.ex) {
         let k = A.content.indexOf(st.atc.next || 0);
@@ -605,7 +622,7 @@
         const { prev, next } = A.ex;
         if (u < 0.15) {
           ang = Math.PI / 2 * (1 - sm(u / 0.15)); spT = prev;
-          let d = -A.pots[A.ex.k].th - A.rot; d = Math.atan2(Math.sin(d), Math.cos(d));
+          let d = A.face - A.pots[A.ex.k].th - A.rot; d = Math.atan2(Math.sin(d), Math.cos(d));
           A.rot += u > 0.1 ? d : Math.sign(d) * Math.min(Math.abs(d), dt * 25);
         } else if (u < 0.8) {
           spT = 0; carry = [prev, next];
@@ -614,7 +631,7 @@
         } else { ang = Math.PI - (Math.PI / 2) * sm((u - 0.8) / 0.2); spT = next; }
       } else {   // 待機中：次に使う工具のポットを交換位置へ割り出す
         const k = st.tsel ? A.content.indexOf(st.tsel) : -1;
-        if (k >= 0) { let d = -A.pots[k].th - A.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); A.rot += Math.sign(d) * Math.min(Math.abs(d), dt * 4); }
+        if (k >= 0) { let d = A.face - A.pots[k].th - A.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); A.rot += Math.sign(d) * Math.min(Math.abs(d), dt * 4); }
       }
       A.disc.rotation.z = A.rot;
       A.arm.rotation.z = ang; A.arm.position.z = dz;
@@ -699,6 +716,7 @@
         }
         v[2] -= 9800 * dt; c.position.x += v[0] * dt; c.position.y += v[1] * dt; c.position.z += v[2] * dt;
         c.rotation.x += dt * 20; c.rotation.y += dt * 13;
+        if (room.inside(c.position.x, c.position.y, c.position.z)) { c.position.x -= v[0] * dt; v[0] = Math.abs(v[0]) * 0.25; v[1] *= 0.5; }   // 仕切りに当たって落ちる
         const h = surf(c.position.x, c.position.y);
         if (c.position.z <= h) {
           c.visible = false;

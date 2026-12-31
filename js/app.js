@@ -1850,9 +1850,11 @@
   // ================= 毎フレーム =================
   function machineState(dt) {
     const a = isAuto() && sim.curStep ? sim.curStep.actions[sim.ai] : null;
-    let atc = null;
+    let atc = null, shutter = 0;
+    if (a && sim.curStep.actions.some((q, i) => i >= sim.ai && q.type === 'toolchange')) shutter = 0.01;   // 交換位置へ戻る間に開け始める
     if (a && a.type === 'toolchange' && sim.as && sim.as.tc) {
       const el = sim.as.T - sim.as.left - ORIENT_T;   // 最初にオリエンテーション、そのあとアーム
+      shutter = Math.min(1, 1 + el / ORIENT_T);   // アームが動き始めるまでに開ききる
       if (el >= 0) atc = { u: Math.min(1, el / ATC_T), prev: a.from, next: a.tool };
     }
     const m = sim.curStep && sim.curStep.snap && isAuto() ? sim.curStep.snap : sim.modal;
@@ -1863,7 +1865,7 @@
     const color = sim.emg || sim.alarm ? '#b3261e' : sim.run === 'run' ? '#2f6b3f' : sim.run === 'hold' || sim.run === 'stop' ? '#9a7b00' : '#3a4a5c';
     return {
       pos: sim.pos, toolNo: sim.tool, tools: toolIdx, spin: Math.sign(sim.sAct), S: Math.abs(sim.sAct), cool: sim.cool, door: sim.door,
-      atc, tsel: sim.tsel, removed: cfg.view.chips ? sim.frameRemoved : 0,
+      atc, shutter, tsel: sim.tsel, removed: cfg.view.chips ? sim.frameRemoved : 0,
       probeLed: !isProbe(sim.tool) ? 'off' : (probeLit() || sim.touching) ? 'hit' : 'ready',
       heightAt: (x, y) => stock.heightAt(x, y),
       lamp: sim.emg || sim.alarm ? 'alarm' : sim.run === 'run' ? 'run' : (sim.run === 'hold' || sim.run === 'stop' || sim.done) ? 'stop' : 'off',
